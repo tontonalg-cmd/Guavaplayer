@@ -1,6 +1,7 @@
 name: Guavaplayer APK
 
 # Compile Guavaplayer (téléphone + TV) à chaque push et à la demande.
+# Signature : secrets GUAVA_KEYSTORE_BASE64, GUAVA_KEYSTORE_PASSWORD, GUAVA_KEY_ALIAS, GUAVA_KEY_PASSWORD.
 # Les APK sont téléchargeables dans l'onglet "Actions" > dernier run > "Artifacts".
 
 on:
