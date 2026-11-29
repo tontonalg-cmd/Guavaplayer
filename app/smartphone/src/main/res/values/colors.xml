@@ -2,6 +2,6 @@
 <resources>
     <color name="background">#FFFBFE</color>
     <color name="onBackground">#1C1B1F</color>
-    <color name="icon_start">#CEB951</color>
-    <color name="icon_end">#61B34F</color>
+    <color name="icon_start">#1E3D2A</color>
+    <color name="icon_end">#3B2433</color>
 </resources>

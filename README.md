@@ -1,3 +1,11 @@
+# Guavaplayer
+
+Guavaplayer est un lecteur IPTV (téléphone + Android TV) basé sur [M3UAndroid](https://github.com/oxyroid/M3UAndroid) de oxyroid, distribué sous licence GPL-3.0.
+Modifications : nouveau nom, nouvelle icône, identifiants `com.guavaplayer.app` / `com.guavaplayer.tv`, compilation GitHub Actions.
+Guavaplayer ne fournit aucun contenu : ajoutez votre propre playlist M3U ou vos identifiants Xtream.
+
+---
+
 <div align="center">
 
 # M3UAndroid

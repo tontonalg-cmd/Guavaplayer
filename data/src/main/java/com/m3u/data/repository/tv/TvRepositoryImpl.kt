@@ -41,7 +41,7 @@ class TvRepositoryImpl @Inject constructor(
     private val isTelevision: Boolean
         get() {
             val mode = context.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
-            return mode == Configuration.UI_MODE_TYPE_TELEVISION || context.packageName == "com.m3u.tv"
+            return mode == Configuration.UI_MODE_TYPE_TELEVISION || context.packageName == "com.guavaplayer.tv"
         }
 
     private val _broadcastCodeOnTv = MutableStateFlow<Int?>(null)

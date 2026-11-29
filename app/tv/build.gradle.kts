@@ -13,14 +13,26 @@ android {
     namespace = "com.m3u.tv"
     compileSdk = 37
     defaultConfig {
-        applicationId = "com.m3u.tv"
+        applicationId = "com.guavaplayer.tv"
         minSdk = 26
         targetSdk = 33
         versionCode = 2
-        versionName = "1.0.1"
+        versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["m3uMockServerUrl"] = m3uMockServerUrl.get()
+    }
+    signingConfigs {
+        // Guavaplayer: stable release key provided by CI secrets (falls back to debug key)
+        val guavaKeystore = System.getenv("GUAVA_KEYSTORE_FILE")
+        if (guavaKeystore != null) {
+            create("guava") {
+                storeFile = file(guavaKeystore)
+                storePassword = System.getenv("GUAVA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("GUAVA_KEY_ALIAS")
+                keyPassword = System.getenv("GUAVA_KEY_PASSWORD")
+            }
+        }
     }
     buildTypes {
         debug {
@@ -29,7 +41,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("guava") ?: signingConfigs.getByName("debug")
         }
         all {
             isCrunchPngs = false
