@@ -22,6 +22,8 @@ data class PlaylistSubscriptionState(
     val workId: UUID? = null,
     /** Number of channels received so far, or null before the first one arrives. */
     val progress: Int? = null,
+    /** True once download is finished and the database write is running. */
+    val saving: Boolean = false,
 ) {
     val isInProgress: Boolean
         get() = phase == PlaylistSubscriptionPhase.ENQUEUED ||
@@ -82,6 +84,7 @@ internal fun resolvePlaylistSubscriptionState(
     tracking: PlaylistSubscriptionTracking,
     workState: WorkInfo.State?,
     progress: Int? = null,
+    saving: Boolean = false,
 ): PlaylistSubscriptionState = PlaylistSubscriptionState(
     phase = when (workState) {
         null,
@@ -96,4 +99,5 @@ internal fun resolvePlaylistSubscriptionState(
     source = tracking.source,
     workId = tracking.workId,
     progress = progress,
+    saving = saving,
 )

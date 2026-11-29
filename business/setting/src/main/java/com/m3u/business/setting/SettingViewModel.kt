@@ -166,6 +166,9 @@ class SettingViewModel @Inject constructor(
                                 progress = workInfo?.progress
                                     ?.getInt(SubscriptionWorker.PROGRESS_INT_COUNT, -1)
                                     ?.takeIf { it >= 0 },
+                                saving = workInfo?.progress
+                                    ?.getBoolean(SubscriptionWorker.PROGRESS_BOOLEAN_SAVING, false)
+                                    ?: false,
                             )
                         }
                         .catch { error ->

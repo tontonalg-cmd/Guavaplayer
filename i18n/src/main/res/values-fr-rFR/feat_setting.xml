@@ -91,6 +91,7 @@
     <string name="feat_setting_subscription_status_running">Ajout de la playlist…</string>
     <string name="feat_setting_subscription_status_connecting">Connexion au serveur…</string>
     <string name="feat_setting_subscription_status_running_count">Ajout de la playlist… %1$d éléments reçus</string>
+    <string name="feat_setting_subscription_status_saving">Enregistrement de %1$d éléments… (peut prendre quelques minutes)</string>
     <string name="feat_setting_subscription_status_succeeded">Playlist ajoutée</string>
     <string name="feat_setting_subscription_status_failed">Impossible d’ajouter la playlist</string>
     <string name="feat_setting_subscription_status_cancelled">Annulé</string>

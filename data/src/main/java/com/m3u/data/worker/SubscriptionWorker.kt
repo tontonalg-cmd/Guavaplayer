@@ -66,6 +66,15 @@ class SubscriptionWorker @AssistedInject constructor(
     override suspend fun doWork(): Result = coroutineScope {
         dataSource ?: return@coroutineScope Result.failure()
         createChannel()
+        // Guavaplayer: run as a foreground service so Android does not stop (and restart)
+        // long imports after ~10 minutes of background execution.
+        try {
+            setForeground(getForegroundInfo())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            // Foreground start can be refused (e.g. app in background on Android 12+).
+        }
         coroutineContext[Job]?.invokeOnCompletion { cause ->
             when (cause) {
                 null -> {}
@@ -194,6 +203,25 @@ class SubscriptionWorker @AssistedInject constructor(
                         playlistRepository.xtreamOrThrow(
                             effectiveTitle, basicUrl, username, password, type
                         ) { count ->
+                            if (count == PlaylistRepository.PROGRESS_SAVING) {
+                                setProgressAsync(
+                                    workDataOf(
+                                        PROGRESS_INT_COUNT to total,
+                                        PROGRESS_BOOLEAN_SAVING to true,
+                                    )
+                                )
+                                val notification = createN10nBuilder()
+                                    .setContentText(
+                                        context.getString(
+                                            string.data_worker_subscription_content_saving,
+                                            total,
+                                        )
+                                    )
+                                    .setOngoing(true)
+                                    .build()
+                                notificationManager.notify(notificationId, notification)
+                                return@xtreamOrThrow
+                            }
                             total = count
                             setProgressAsync(workDataOf(PROGRESS_INT_COUNT to count))
                             val notification = createN10nBuilder()
@@ -244,7 +272,19 @@ class SubscriptionWorker @AssistedInject constructor(
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
-        return ForegroundInfo(notificationId, createN10nBuilder().build())
+        val notification = createN10nBuilder()
+            .setContentText(context.getString(string.data_worker_subscription_content_preparing))
+            .setOngoing(true)
+            .build()
+        return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            ForegroundInfo(
+                notificationId,
+                notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+            )
+        } else {
+            ForegroundInfo(notificationId, notification)
+        }
     }
 
     private fun createN10nBuilder(): Notification.Builder =
@@ -314,6 +354,7 @@ class SubscriptionWorker @AssistedInject constructor(
         private const val INPUT_STRING_PASSWORD = "password"
         private const val INPUT_STRING_DATA_SOURCE_VALUE = "data-source"
         const val PROGRESS_INT_COUNT = "progress-count"
+        const val PROGRESS_BOOLEAN_SAVING = "progress-saving"
         const val TAG = "subscription"
 
         fun m3u(

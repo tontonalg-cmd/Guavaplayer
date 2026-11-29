@@ -11,6 +11,11 @@ import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
 interface PlaylistRepository {
+    companion object {
+        /** Passed to import callbacks once download is done and the database write starts. */
+        const val PROGRESS_SAVING = -1
+    }
+
     fun observeAll(): Flow<List<Playlist>>
     fun observeAllEpgs(): Flow<List<Playlist>>
     fun observePlaylistUrls(): Flow<List<String>>

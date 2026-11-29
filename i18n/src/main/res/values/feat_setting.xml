@@ -97,6 +97,7 @@
     <string name="feat_setting_subscription_status_running">Adding playlist…</string>
     <string name="feat_setting_subscription_status_connecting">Contacting the server…</string>
     <string name="feat_setting_subscription_status_running_count">Adding playlist… %1$d items received</string>
+    <string name="feat_setting_subscription_status_saving">Saving %1$d items… (this can take a few minutes)</string>
     <string name="feat_setting_subscription_status_succeeded">Playlist added</string>
     <string name="feat_setting_subscription_status_failed">Couldn’t add playlist</string>
     <string name="feat_setting_subscription_status_cancelled">Cancelled</string>

@@ -40,6 +40,13 @@
         android:usesCleartextTraffic="true"
         tools:targetApi="tiramisu">
 
+        <!-- Guavaplayer: long playlist imports run as a dataSync foreground service -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
+
         <activity
             android:name=".MainActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|locale|layoutDirection"

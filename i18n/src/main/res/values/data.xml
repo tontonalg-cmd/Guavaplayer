@@ -16,6 +16,8 @@
     <string name="data_worker_subscription_notification_channel_description">Shows subscription update progress</string>
     <string name="data_worker_subscription_content_completed">Completed (+%d)</string>
     <string name="data_worker_subscription_content_channel_progress">%d channels have been downloaded</string>
+    <string name="data_worker_subscription_content_preparing">Preparing import…</string>
+    <string name="data_worker_subscription_content_saving">Saving %d items…</string>
     <string name="data_worker_subscription_content_programme_progress">%d programmes have been downloaded</string>
     <string name="data_worker_programme_reminder_notification_channel_name">Programme reminders</string>
     <string name="data_worker_programme_reminder_notification_channel_description">Notifies you about upcoming programmes</string>

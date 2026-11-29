@@ -94,8 +94,8 @@ import javax.inject.Inject
 
 private const val BUFFER_M3U_CAPACITY = 500
 private const val BUFFER_XTREAM_CAPACITY = 100
-private const val MAX_STAGED_CHANNELS = 200_000
-private const val MAX_STAGED_CHANNEL_BYTES = 256L * 1024L * 1024L
+private const val MAX_STAGED_CHANNELS = 500_000
+private const val MAX_STAGED_CHANNEL_BYTES = 640L * 1024L * 1024L
 private const val MAX_STAGED_CHANNEL_RECORD_BYTES = 1024 * 1024
 private const val BUFFER_RESTORE_CAPACITY = 400
 private const val MAX_RESTORED_PROVIDER_ACCOUNTS = 256
@@ -399,6 +399,7 @@ internal class PlaylistRepositoryImpl @Inject constructor(
                 callback = callback,
                 channels = stagedChannels,
             )
+            callback(PlaylistRepository.PROGRESS_SAVING)
             try {
                 val playlistStrategy = settings[PreferencesKeys.PLAYLIST_STRATEGY]
                 database.withTransaction {

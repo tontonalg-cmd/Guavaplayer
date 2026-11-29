@@ -8,6 +8,8 @@
     <string name="data_worker_subscription_action_retry">Réessayer</string>
     <string name="data_worker_subscription_content_completed">Terminé (+%d)</string>
     <string name="data_worker_subscription_content_channel_progress">%d chaînes ont été téléchargées</string>
+    <string name="data_worker_subscription_content_preparing">Préparation de l’import…</string>
+    <string name="data_worker_subscription_content_saving">Enregistrement de %d éléments…</string>
     <string name="data_worker_subscription_content_programme_progress">%d programmes ont été téléchargés</string>
     <string name="data_worker_backup_notification_title">Sauvegarde en cours</string>
     <string name="data_worker_backup_notification_channel_name">Sauvegarde</string>
