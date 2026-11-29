@@ -272,6 +272,9 @@ class SubscriptionWorker @AssistedInject constructor(
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
+        // On Android < 12, WorkManager calls this for expedited work *before* doWork(),
+        // so the channel must exist here ("Bad notification for startForeground").
+        createChannel()
         val notification = createN10nBuilder()
             .setContentText(context.getString(string.data_worker_subscription_content_preparing))
             .setOngoing(true)
