@@ -59,3 +59,11 @@
 # Guavaplayer: readable crash reports on TV devices (shown by CrashReportActivity)
 -dontobfuscate
 -keepattributes SourceFile,LineNumberTable
+
+# Guavaplayer: Netty/Ktor create channels and engines by reflection
+# (fixes "NioServerSocketChannel does not have a public non-arg constructor" at startup)
+-keep class io.netty.** { *; }
+-keep class io.ktor.server.netty.** { *; }
+-keepclassmembers class io.ktor.** { volatile <fields>; }
+-dontwarn io.netty.**
+-dontwarn reactor.blockhound.**

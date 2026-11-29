@@ -63,7 +63,15 @@ class TvRepositoryImpl @Inject constructor(
         broadcastOnTvJob = coroutineScope.launch {
             val serverPort = debugServerPort() ?: Utils.findPort()
             timber.d("broadcastOnTv start, port=$serverPort")
-            httpServer.start(serverPort)
+            // Guavaplayer: the phone-remote server is optional; never let it crash the TV app.
+            try {
+                httpServer.start(serverPort)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (e: Throwable) {
+                timber.e(e, "broadcastOnTv: http server failed to start")
+                return@launch
+            }
             try {
                 while (true) {
                     val pin = Utils.createPin()
@@ -89,7 +97,7 @@ class TvRepositoryImpl @Inject constructor(
                 }
             } finally {
                 _broadcastCodeOnTv.value = null
-                httpServer.stop()
+                runCatching { httpServer.stop() }
             }
         }
     }
