@@ -55,3 +55,7 @@
 -dontwarn org.apache.logging.log4j.message.MessageFactory
 -dontwarn org.apache.logging.log4j.spi.ExtendedLogger
 -dontwarn org.apache.logging.log4j.spi.ExtendedLoggerWrapper
+
+# Guavaplayer: readable crash reports on TV devices (shown by CrashReportActivity)
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable

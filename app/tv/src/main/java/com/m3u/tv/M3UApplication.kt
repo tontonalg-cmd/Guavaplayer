@@ -17,8 +17,16 @@ class M3UApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        if (!CrashReportActivity.isCrashProcess(base)) {
+            CrashReportActivity.install(base)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        if (CrashReportActivity.isCrashProcess(this)) return
         initializePersistedUriPermissionLeases(this)
         PersistedUriPermissionCleanupWorker.enqueueRecovery(
             WorkManager.getInstance(this)
