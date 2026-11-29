@@ -163,6 +163,9 @@ class SettingViewModel @Inject constructor(
                             resolvePlaylistSubscriptionState(
                                 tracking = tracking,
                                 workState = workInfo?.state,
+                                progress = workInfo?.progress
+                                    ?.getInt(SubscriptionWorker.PROGRESS_INT_COUNT, -1)
+                                    ?.takeIf { it >= 0 },
                             )
                         }
                         .catch { error ->

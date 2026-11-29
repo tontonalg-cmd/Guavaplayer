@@ -427,8 +427,13 @@ private fun PlaylistSubscriptionStatusCard(
         PlaylistSubscriptionPhase.IDLE -> return
         PlaylistSubscriptionPhase.ENQUEUED ->
             stringResource(string.feat_setting_subscription_status_queued)
-        PlaylistSubscriptionPhase.RUNNING ->
-            stringResource(string.feat_setting_subscription_status_running)
+        PlaylistSubscriptionPhase.RUNNING -> when (val received = state.progress) {
+            null -> stringResource(string.feat_setting_subscription_status_connecting)
+            else -> stringResource(
+                string.feat_setting_subscription_status_running_count,
+                received,
+            )
+        }
         PlaylistSubscriptionPhase.SUCCEEDED ->
             stringResource(string.feat_setting_subscription_status_succeeded)
         PlaylistSubscriptionPhase.FAILED ->

@@ -20,6 +20,8 @@ data class PlaylistSubscriptionState(
     val title: String? = null,
     val source: DataSource? = null,
     val workId: UUID? = null,
+    /** Number of channels received so far, or null before the first one arrives. */
+    val progress: Int? = null,
 ) {
     val isInProgress: Boolean
         get() = phase == PlaylistSubscriptionPhase.ENQUEUED ||
@@ -79,6 +81,7 @@ internal fun restorePlaylistSubscriptionTracking(
 internal fun resolvePlaylistSubscriptionState(
     tracking: PlaylistSubscriptionTracking,
     workState: WorkInfo.State?,
+    progress: Int? = null,
 ): PlaylistSubscriptionState = PlaylistSubscriptionState(
     phase = when (workState) {
         null,
@@ -92,4 +95,5 @@ internal fun resolvePlaylistSubscriptionState(
     title = tracking.title,
     source = tracking.source,
     workId = tracking.workId,
+    progress = progress,
 )

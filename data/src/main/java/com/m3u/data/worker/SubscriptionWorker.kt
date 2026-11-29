@@ -108,6 +108,7 @@ class SubscriptionWorker @AssistedInject constructor(
                             var total = 0
                             playlistRepository.m3uOrThrow(title, url) { count ->
                                 total = count
+                                setProgressAsync(workDataOf(PROGRESS_INT_COUNT to count))
                                 val notification = createN10nBuilder()
                                     .setContentText(findChannelProgressContentText(count))
                                     .setActions(cancelAction)
@@ -194,6 +195,7 @@ class SubscriptionWorker @AssistedInject constructor(
                             effectiveTitle, basicUrl, username, password, type
                         ) { count ->
                             total = count
+                            setProgressAsync(workDataOf(PROGRESS_INT_COUNT to count))
                             val notification = createN10nBuilder()
                                 .setContentText(findChannelProgressContentText(count))
                                 .setActions(cancelAction)
@@ -311,6 +313,7 @@ class SubscriptionWorker @AssistedInject constructor(
         private const val INPUT_STRING_USERNAME = "username"
         private const val INPUT_STRING_PASSWORD = "password"
         private const val INPUT_STRING_DATA_SOURCE_VALUE = "data-source"
+        const val PROGRESS_INT_COUNT = "progress-count"
         const val TAG = "subscription"
 
         fun m3u(

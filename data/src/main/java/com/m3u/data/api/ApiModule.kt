@@ -60,7 +60,15 @@ internal object ApiModule {
         return OkHttpClient.Builder()
             .authenticator(Authenticator.JAVA_NET_AUTHENTICATOR)
             .addInterceptor { chain ->
-                val request = chain.request()
+                // Some IPTV servers reject the default "okhttp/x.y" user agent.
+                val original = chain.request()
+                val request = if (original.header("User-Agent") == null) {
+                    original.newBuilder()
+                        .header("User-Agent", "Mozilla/5.0 (Linux; Android) Guavaplayer/0.1")
+                        .build()
+                } else {
+                    original
+                }
                 try {
                     chain.proceed(request)
                 } catch (e: Exception) {
