@@ -135,7 +135,7 @@ internal fun RemoteDirectionController(
 
     val interactionSource = remember { MutableInteractionSource() }
     val currentPosition by animateOffsetAsState(
-        targetValue = pressedPosition.takeOrElse { draggedPosition.takeOrElse { Offset.Zero } },
+        targetValue = pressedPosition.takeOrElse { draggedPosition.takeOrElse { controllerCenter } },
         label = "current-position"
     )
     val directionPadDescription = stringResource(string.ui_remote_control_direction_pad)
