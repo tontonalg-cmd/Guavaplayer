@@ -15,6 +15,14 @@ import androidx.paging.insertHeaderItem
 import androidx.paging.map as pagingMap
 import androidx.work.WorkManager
 import com.m3u.business.playlist.ChannelWithProgramme
+import com.m3u.core.foundation.wrapper.Resource
+import com.m3u.core.foundation.wrapper.mapResource
+import com.m3u.core.foundation.wrapper.resource
+import com.m3u.data.database.model.Channel
+import com.m3u.data.database.model.Playlist
+import com.m3u.data.parser.xtream.XtreamEpisodeInfo
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import com.m3u.data.api.TvApiDelegate
 import com.m3u.data.repository.channel.ChannelRepository
 import com.m3u.data.repository.extension.ExtensionContributionRepository
@@ -56,6 +64,25 @@ class AppViewModel @Inject constructor(
     private val tvRepository: TvRepository,
     private val tvApi: TvApiDelegate,
 ) : ViewModel() {
+    // Guavaplayer: series opened from search results show the seasons/episodes sheet.
+    val series = MutableStateFlow<Channel?>(null)
+    val seriesReplay = MutableStateFlow(0)
+    val episodes: StateFlow<Resource<List<XtreamEpisodeInfo>>> = series
+        .combine(seriesReplay) { series, _ -> series }
+        .flatMapLatest { series ->
+            if (series == null) flow { }
+            else resource { playlistRepository.readEpisodesOrThrow(series) }
+                .mapResource { it }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            initialValue = Resource.Loading,
+            started = SharingStarted.Lazily
+        )
+
+    suspend fun getPlaylist(playlistUrl: String): Playlist? =
+        playlistRepository.get(playlistUrl)
+
     var searchQuery = mutableStateOf("")
 
     private val searchQueries = snapshotFlow { searchQuery.value }

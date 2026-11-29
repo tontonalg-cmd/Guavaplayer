@@ -89,6 +89,8 @@ import com.m3u.core.foundation.architecture.preferences.PreferencesKeys
 import com.m3u.core.foundation.architecture.preferences.ThemeStyle
 import com.m3u.core.foundation.architecture.preferences.preferenceOf
 import com.m3u.data.service.MediaCommand
+import com.m3u.data.database.model.isSeries
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.m3u.data.tv.model.RemoteDirection
 import com.m3u.i18n.R.string
 import com.m3u.smartphone.ui.business.channel.PlayerActivity
@@ -99,6 +101,7 @@ import com.m3u.smartphone.ui.common.connect.RemoteControlSheetValue
 import com.m3u.smartphone.ui.common.helper.LocalHelper
 import com.m3u.smartphone.ui.common.helper.Metadata
 import com.m3u.smartphone.ui.material.components.Destination
+import com.m3u.smartphone.ui.material.components.EpisodesBottomSheet
 import com.m3u.smartphone.ui.material.components.SnackHost
 import com.m3u.smartphone.ui.material.components.withEditorialVoice
 import com.m3u.smartphone.ui.material.model.LocalThemeStyle
@@ -481,6 +484,9 @@ private fun AppContent(
 ) {
     val helper = LocalHelper.current
     val coroutineScope = rememberCoroutineScope()
+    val appViewModel: AppViewModel = hiltViewModel()
+    val searchSeries by appViewModel.series.collectAsStateWithLifecycle()
+    val searchEpisodes by appViewModel.episodes.collectAsStateWithLifecycle()
     val contextualTitleStyle = if (LocalThemeStyle.current == ThemeStyle.WARM_EDITORIAL) {
         MaterialTheme.typography.titleLarge.withEditorialVoice()
     } else {
@@ -581,14 +587,38 @@ private fun AppContent(
                     isVodOrSeriesPlaylist = false,
                     onClick = { channel ->
                         coroutineScope.launch {
-                            helper.play(MediaCommand.Common(channel.id))
-                            navigateToChannel()
+                            val playlist = appViewModel.getPlaylist(channel.playlistUrl)
+                            if (playlist?.isSeries == true) {
+                                appViewModel.series.value = channel
+                            } else {
+                                helper.play(MediaCommand.Common(channel.id))
+                                navigateToChannel()
+                            }
                         }
                     },
                     onLongClick = {},
                     reloadThumbnail = { null },
                     syncThumbnail = { null },
                     contentPadding = WindowInsets.ime.asPaddingValues(),
+                )
+                EpisodesBottomSheet(
+                    series = searchSeries,
+                    episodes = searchEpisodes,
+                    onEpisodeClick = { episode ->
+                        coroutineScope.launch {
+                            searchSeries?.let {
+                                helper.play(
+                                    MediaCommand.XtreamEpisode(
+                                        channelId = it.id,
+                                        episode = episode
+                                    )
+                                )
+                                navigateToChannel()
+                            }
+                        }
+                    },
+                    onRefresh = { appViewModel.seriesReplay.value += 1 },
+                    onDismissRequest = { appViewModel.series.value = null }
                 )
             }
         }
