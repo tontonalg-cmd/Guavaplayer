@@ -55,6 +55,7 @@ fun MediaSheet(
     modifier: Modifier = Modifier,
     onUnsubscribePlaylist: (Playlist) -> Unit = { noImpl() },
     onPlaylistConfiguration: (Playlist) -> Unit = { noImpl() },
+    onSendPlaylistToTv: ((Playlist) -> Unit)? = null,
     onFavoriteChannel: (Channel) -> Unit = { noImpl() },
     onHideChannel: (Channel) -> Unit = { noImpl() },
     onSaveChannelCover: (Channel) -> Unit = { noImpl() },
@@ -105,6 +106,15 @@ fun MediaSheet(
                                     onDismissRequest()
                                 }
                             )
+                            onSendPlaylistToTv?.let { send ->
+                                MediaSheetItem(
+                                    stringRes = string.guava_send_to_tv,
+                                    onClick = {
+                                        send(playlist)
+                                        onDismissRequest()
+                                    }
+                                )
+                            }
                             MediaSheetItem(
                                 stringRes = string.feat_foryou_copy_playlist_url,
                                 onClick = {

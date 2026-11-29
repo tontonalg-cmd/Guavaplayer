@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -95,6 +96,7 @@ class TvHomeViewModel @Inject constructor(
     private val extensionSettingsRepository: ExtensionSettingsRepository,
     private val subscriptionProviderRepository: SubscriptionProviderRepository,
     private val settings: Settings,
+    workManager: androidx.work.WorkManager,
     tvRepository: TvRepository,
     dPadReactionService: DPadReactionService
 ) : ViewModel() {
@@ -109,6 +111,27 @@ class TvHomeViewModel @Inject constructor(
     val playbackState: StateFlow<Int> = playerManager.playbackState
     val remoteControlCode: StateFlow<Int?> = tvRepository.broadcastCodeOnTv
     val remoteDirections = dPadReactionService.incoming
+
+    /** Guavaplayer: visible feedback on the TV while a playlist import is queued or running. */
+    val importStatus: StateFlow<TvImportStatus?> = workManager
+        .getWorkInfosByTagFlow(com.m3u.data.worker.SubscriptionWorker.TAG)
+        .map { infos ->
+            val running = infos.firstOrNull { it.state == androidx.work.WorkInfo.State.RUNNING }
+            val queued = infos.firstOrNull {
+                it.state == androidx.work.WorkInfo.State.ENQUEUED ||
+                    it.state == androidx.work.WorkInfo.State.BLOCKED
+            }
+            val info = running ?: queued ?: return@map null
+            val progress = info.progress
+            TvImportStatus(
+                title = progress.getString(com.m3u.data.worker.SubscriptionWorker.PROGRESS_STRING_TITLE),
+                count = progress.getInt(com.m3u.data.worker.SubscriptionWorker.PROGRESS_INT_COUNT, -1)
+                    .takeIf { it >= 0 },
+                saving = progress.getBoolean(com.m3u.data.worker.SubscriptionWorker.PROGRESS_BOOLEAN_SAVING, false),
+                queued = running == null,
+            )
+        }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), null)
     private var loadChannelsJob: Job? = null
     private var providerDiscoveryJob: Job? = null
     private var providerDiscoveryGeneration: Long = 0L
@@ -843,3 +866,10 @@ private fun List<DiscoveredSubscriptionProvider>.providerFor(
             variant.kind == account.providerKind
         }
 }
+
+data class TvImportStatus(
+    val title: String?,
+    val count: Int?,
+    val saving: Boolean,
+    val queued: Boolean,
+)

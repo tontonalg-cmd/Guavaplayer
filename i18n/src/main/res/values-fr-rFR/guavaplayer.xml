@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guava_import_queued">Playlist reçue, l’import va démarrer…</string>
+    <string name="guava_import_connecting">Import de %1$s : connexion au serveur…</string>
+    <string name="guava_import_receiving">Import de %1$s : %2$d éléments reçus</string>
+    <string name="guava_import_saving">Import de %1$s : enregistrement de %2$d éléments…</string>
+    <string name="guava_send_to_tv">Envoyer à la TV</string>
+    <string name="guava_send_to_tv_done">Playlist envoyée à la TV</string>
+    <string name="guava_send_to_tv_failed">Impossible d’envoyer la playlist. Connecte-toi d’abord à la TV (bouton télécommande).</string>
+    <string name="guava_send_to_tv_unsupported">Seuls les liens M3U et les comptes Xtream peuvent être envoyés à la TV.</string>
+</resources>

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +52,7 @@ fun App(
     val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val remoteControlCode by viewModel.remoteControlCode.collectAsStateWithLifecycle()
+    val importStatus by viewModel.importStatus.collectAsStateWithLifecycle()
     val view = LocalView.current
     val localeTag = LocalConfiguration.current.locales[0].toLanguageTag()
     val context = LocalContext.current
@@ -174,6 +176,54 @@ fun App(
                 onBack = closePlayer,
                 onClose = closePlayer
             )
+        }
+
+        importStatus?.let { status ->
+            val name = status.title?.takeIf { it.isNotBlank() } ?: "playlist"
+            val label = when {
+                status.queued -> stringResource(string.guava_import_queued)
+                status.saving -> stringResource(string.guava_import_saving, name, status.count ?: 0)
+                status.count == null -> stringResource(string.guava_import_connecting, name)
+                else -> stringResource(string.guava_import_receiving, name, status.count)
+            }
+            androidx.compose.foundation.layout.Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(24.dp)
+                    .background(TvColors.Surface.copy(alpha = 0.92f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
+                    .clearAndSetSemantics {
+                        contentDescription = label
+                        liveRegion = LiveRegionMode.Polite
+                    }
+            ) {
+                val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "import-pulse")
+                val pulseAlpha by pulse.animateFloat(
+                    initialValue = 0.25f,
+                    targetValue = 1f,
+                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                        animation = androidx.compose.animation.core.tween(700),
+                        repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+                    ),
+                    label = "import-pulse-alpha",
+                )
+                Box(
+                    Modifier
+                        .size(16.dp)
+                        .background(
+                            androidx.compose.ui.graphics.Color(0xFFF7A1B9).copy(alpha = pulseAlpha),
+                            androidx.compose.foundation.shape.CircleShape,
+                        )
+                )
+                androidx.compose.foundation.layout.Spacer(Modifier.size(14.dp))
+                Text(
+                    text = label,
+                    color = TvColors.TextPrimary,
+                    fontFamily = TvFonts.Body,
+                    fontSize = 18.sp,
+                )
+            }
         }
 
         remoteControlCode?.let { code ->

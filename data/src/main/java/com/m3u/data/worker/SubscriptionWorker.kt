@@ -66,6 +66,7 @@ class SubscriptionWorker @AssistedInject constructor(
     override suspend fun doWork(): Result = coroutineScope {
         dataSource ?: return@coroutineScope Result.failure()
         createChannel()
+        setProgressAsync(workDataOf(PROGRESS_STRING_TITLE to title))
         // Guavaplayer: run as a foreground service so Android does not stop (and restart)
         // long imports after ~10 minutes of background execution.
         try {
@@ -117,7 +118,7 @@ class SubscriptionWorker @AssistedInject constructor(
                             var total = 0
                             playlistRepository.m3uOrThrow(title, url) { count ->
                                 total = count
-                                setProgressAsync(workDataOf(PROGRESS_INT_COUNT to count))
+                                setProgressAsync(workDataOf(PROGRESS_INT_COUNT to count, PROGRESS_STRING_TITLE to title))
                                 val notification = createN10nBuilder()
                                     .setContentText(findChannelProgressContentText(count))
                                     .setActions(cancelAction)
@@ -208,6 +209,7 @@ class SubscriptionWorker @AssistedInject constructor(
                                     workDataOf(
                                         PROGRESS_INT_COUNT to total,
                                         PROGRESS_BOOLEAN_SAVING to true,
+                                        PROGRESS_STRING_TITLE to title,
                                     )
                                 )
                                 val notification = createN10nBuilder()
@@ -223,7 +225,7 @@ class SubscriptionWorker @AssistedInject constructor(
                                 return@xtreamOrThrow
                             }
                             total = count
-                            setProgressAsync(workDataOf(PROGRESS_INT_COUNT to count))
+                            setProgressAsync(workDataOf(PROGRESS_INT_COUNT to count, PROGRESS_STRING_TITLE to title))
                             val notification = createN10nBuilder()
                                 .setContentText(findChannelProgressContentText(count))
                                 .setActions(cancelAction)
@@ -358,6 +360,7 @@ class SubscriptionWorker @AssistedInject constructor(
         private const val INPUT_STRING_DATA_SOURCE_VALUE = "data-source"
         const val PROGRESS_INT_COUNT = "progress-count"
         const val PROGRESS_BOOLEAN_SAVING = "progress-saving"
+        const val PROGRESS_STRING_TITLE = "progress-title"
         const val TAG = "subscription"
 
         fun m3u(

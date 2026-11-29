@@ -46,7 +46,58 @@ class ForyouViewModel @Inject constructor(
     private val playerManager: PlayerManager,
     settings: Settings,
     workManager: WorkManager,
+    private val tvApi: com.m3u.data.api.TvApiDelegate,
 ) : ViewModel() {
+    enum class SendToTvResult { SENT, FAILED, UNSUPPORTED }
+
+    /**
+     * Guavaplayer: send an already-saved playlist to the connected TV without retyping it.
+     * Xtream playlists are sent as the whole account (live + VOD + series).
+     */
+    suspend fun sendPlaylistToTv(playlist: Playlist): SendToTvResult {
+        val request = when (playlist.source) {
+            com.m3u.data.database.model.DataSource.Xtream -> {
+                val input = com.m3u.data.parser.xtream.XtreamInput
+                    .decodeFromPlaylistUrlOrNull(playlist.url)
+                    ?: return SendToTvResult.UNSUPPORTED
+                if (input.username.isBlank() || input.password.isBlank()) {
+                    return SendToTvResult.UNSUPPORTED
+                }
+                suspend {
+                    tvApi.subscribe(
+                        title = playlist.title,
+                        url = input.basicUrl,
+                        basicUrl = input.basicUrl,
+                        username = input.username,
+                        password = input.password,
+                        epg = null,
+                        dataSource = com.m3u.data.database.model.DataSource.Xtream,
+                    )
+                }
+            }
+            com.m3u.data.database.model.DataSource.M3U -> {
+                val url = playlist.url
+                if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) {
+                    return SendToTvResult.UNSUPPORTED
+                }
+                suspend {
+                    tvApi.subscribe(
+                        title = playlist.title,
+                        url = url,
+                        basicUrl = "",
+                        username = "",
+                        password = "",
+                        epg = null,
+                        dataSource = com.m3u.data.database.model.DataSource.M3U,
+                    )
+                }
+            }
+            else -> return SendToTvResult.UNSUPPORTED
+        }
+        val response = runCatching { request() }.getOrNull()
+        return if (response?.result == true) SendToTvResult.SENT else SendToTvResult.FAILED
+    }
+
     val playlists: StateFlow<Map<Playlist, Int>> = playlistRepository
         .observeAllCounts()
         .stateIn(

@@ -73,6 +73,7 @@ fun ForyouRoute(
 ) {
     val helper = LocalHelper.current
     val coroutineScope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     var rowCount by mutablePreferenceOf(PreferencesKeys.ROW_COUNT)
     val godMode by preferenceOf(PreferencesKeys.GOD_MODE)
@@ -131,6 +132,18 @@ fun ForyouRoute(
             },
             navigateToPlaylistConfiguration = navigateToPlaylistConfiguration,
             onUnsubscribePlaylist = viewModel::onUnsubscribePlaylist,
+            onSendPlaylistToTv = { playlist ->
+                coroutineScope.launch {
+                    val message = when (viewModel.sendPlaylistToTv(playlist)) {
+                        ForyouViewModel.SendToTvResult.SENT -> string.guava_send_to_tv_done
+                        ForyouViewModel.SendToTvResult.FAILED -> string.guava_send_to_tv_failed
+                        ForyouViewModel.SendToTvResult.UNSUPPORTED -> string.guava_send_to_tv_unsupported
+                    }
+                    android.widget.Toast
+                        .makeText(context, context.getString(message), android.widget.Toast.LENGTH_LONG)
+                        .show()
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .thenIf(godMode) {
@@ -177,6 +190,7 @@ private fun ForyouScreen(
     onPlayChannel: (Channel) -> Unit,
     navigateToPlaylistConfiguration: (Playlist) -> Unit,
     onUnsubscribePlaylist: (playlistUrl: String) -> Unit,
+    onSendPlaylistToTv: (Playlist) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val configuration = LocalConfiguration.current
@@ -236,6 +250,7 @@ private fun ForyouScreen(
                 mediaSheetValue = MediaSheetValue.ForyouScreen()
             },
             onPlaylistConfiguration = navigateToPlaylistConfiguration,
+            onSendPlaylistToTv = onSendPlaylistToTv,
             onDismissRequest = {
                 mediaSheetValue = MediaSheetValue.ForyouScreen()
             }
