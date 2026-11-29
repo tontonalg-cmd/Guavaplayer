@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: guavaplayer-${{ github.ref }}
@@ -65,12 +65,8 @@ jobs:
       - name: Collect APKs
         run: |
           mkdir -p out
-          find app/smartphone/build/outputs app/tv/build/outputs -name "*.apk" -path "*release*" | while read f; do
-            case "$f" in
-              *app/tv/*) cp "$f" "out/Guavaplayer-TV-$(basename "$f")" ;;
-              *)         cp "$f" "out/Guavaplayer-Phone-$(basename "$f")" ;;
-            esac
-          done
+          cp "$(find app/smartphone/build/outputs -name '*.apk' -path '*release*' | head -1)" out/Guavaplayer-Phone.apk
+          cp "$(find app/tv/build/outputs -name '*.apk' -path '*release*' | head -1)" out/Guavaplayer-TV.apk
           ls -la out
 
       - name: Upload
@@ -79,3 +75,19 @@ jobs:
           name: Guavaplayer-APK
           if-no-files-found: error
           path: out/*.apk
+
+      # Liens directs (sans zip, sans connexion) :
+      # https://github.com/<compte>/Guavaplayer/releases/latest/download/Guavaplayer-Phone.apk
+      # https://github.com/<compte>/Guavaplayer/releases/latest/download/Guavaplayer-TV.apk
+      - name: Publish release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Guavaplayer build ${{ github.run_number }}
+          make_latest: true
+          body: |
+            Guavaplayer, build automatique n°${{ github.run_number }} (commit ${{ github.sha }}).
+            - Téléphone : Guavaplayer-Phone.apk
+            - Android TV / box : Guavaplayer-TV.apk
+          files: out/*.apk
