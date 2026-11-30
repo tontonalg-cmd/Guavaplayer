@@ -35,6 +35,9 @@ internal object DatabaseModule {
         "m3u-database"
     )
         .fallbackToDestructiveMigration()
+        // Guavaplayer: Room disables write-ahead logging on low-RAM devices (Fire TV Stick),
+        // so every import transaction blocked all reads, including starting playback.
+        .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
         .addCallback(
             object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
