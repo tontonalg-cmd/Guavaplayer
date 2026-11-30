@@ -266,6 +266,21 @@ class TvHomeViewModel @Inject constructor(
         }
     }
 
+    /** Bumped when full screen closes so the mini player re-attaches its video surface. */
+    val previewKey = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    /** Guavaplayer: up/down zapping in the full-screen player (within the current category). */
+    fun zap(delta: Int) {
+        val current = currentChannel.value ?: return
+        val state = _state.value
+        val list = state.categoryChannels.takeIf { list -> list.any { it.id == current.id } }
+            ?: state.channels
+        val index = list.indexOfFirst { it.id == current.id }
+        if (index < 0 || list.isEmpty()) return
+        val next = list[(index + delta).mod(list.size)]
+        play(next)
+    }
+
     fun selectCategory(name: String) {
         if (_state.value.selectedCategory == name) return
         _state.update { it.copy(selectedCategory = name) }

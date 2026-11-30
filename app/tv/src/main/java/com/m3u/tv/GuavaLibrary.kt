@@ -74,6 +74,7 @@ internal fun GuavaLibraryScreen(
     val player by viewModel.player.collectAsStateWithLifecycle()
     val currentChannel by viewModel.currentChannel.collectAsStateWithLifecycle()
     val playbackError by viewModel.playbackError.collectAsStateWithLifecycle()
+    val previewKey by viewModel.previewKey.collectAsStateWithLifecycle()
 
     // Leaving the library stops the mini player.
     DisposableEffect(Unit) {
@@ -239,11 +240,13 @@ internal fun GuavaLibraryScreen(
                     ) {
                         val previewPlayer = player
                         if (previewPlayer != null && currentChannel != null) {
-                            PlayerSurface(
-                                player = previewPlayer,
-                                surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            androidx.compose.runtime.key(previewKey) {
+                                PlayerSurface(
+                                    player = previewPlayer,
+                                    surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                             playbackError?.let { message ->
                                 Text(
                                     text = message,

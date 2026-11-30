@@ -71,7 +71,7 @@ fun App(
     // Guavaplayer: full screen opened from the mini player keeps playing when closed.
     var fullscreenFromPreview by remember { mutableStateOf(false) }
     val closePlayer = {
-        if (!fullscreenFromPreview) viewModel.releasePlayer()
+        if (!fullscreenFromPreview) viewModel.releasePlayer() else viewModel.previewKey.value += 1
         fullscreenFromPreview = false
         surface = TvSurface.Browse
     }
@@ -193,7 +193,8 @@ fun App(
                 error = playbackError,
                 onPlayPause = { viewModel.pauseOrContinue(!isPlaying) },
                 onBack = closePlayer,
-                onClose = closePlayer
+                onClose = closePlayer,
+                onZap = viewModel::zap,
             )
         }
 
@@ -205,7 +206,9 @@ fun App(
                 dismissedImportId = status.workId
             }
         }
-        importStatus?.takeUnless { it.finished && it.workId == dismissedImportId }?.let { status ->
+        importStatus?.takeUnless {
+            (it.finished && it.workId == dismissedImportId) || surface == TvSurface.Player
+        }?.let { status ->
             val name = status.title?.takeIf { it.isNotBlank() } ?: "playlist"
             val label = when {
                 status.finished && status.succeeded ->

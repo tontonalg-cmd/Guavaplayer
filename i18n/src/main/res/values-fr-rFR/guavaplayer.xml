@@ -16,4 +16,11 @@
     <string name="guava_preview_hint">Appuie sur OK sur une chaîne pour l’aperçu</string>
     <string name="guava_preview_ok_hint">OK : aperçu  ·  OK à nouveau : plein écran</string>
     <string name="guava_resume">Reprendre : %1$s</string>
+    <string name="guava_player_rewind">Reculer de 10 s</string>
+    <string name="guava_player_forward">Avancer de 10 s</string>
+    <string name="guava_player_format">Format</string>
+    <string name="guava_player_zap_hint">▲▼ changer de chaîne</string>
+    <string name="guava_format_fit">Ajusté</string>
+    <string name="guava_format_fill">Étiré</string>
+    <string name="guava_format_zoom">Zoom</string>
 </resources>

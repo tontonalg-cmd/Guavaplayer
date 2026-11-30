@@ -16,4 +16,11 @@
     <string name="guava_preview_hint">Press OK on a channel to preview it here</string>
     <string name="guava_preview_ok_hint">OK: preview  ·  OK again: full screen</string>
     <string name="guava_resume">Resume: %1$s</string>
+    <string name="guava_player_rewind">Back 10 s</string>
+    <string name="guava_player_forward">Forward 10 s</string>
+    <string name="guava_player_format">Format</string>
+    <string name="guava_player_zap_hint">▲▼ change channel</string>
+    <string name="guava_format_fit">Fit</string>
+    <string name="guava_format_fill">Stretch</string>
+    <string name="guava_format_zoom">Zoom</string>
 </resources>
