@@ -472,8 +472,8 @@ internal class PlaylistRepositoryImpl @Inject constructor(
             port = output.port
         )
         val categories = if (isVod) output.vodCategories else output.serialCategories
-        val action = if (isVod) XtreamParser.Action.GET_VOD_STREAMS
-        else XtreamParser.Action.GET_SERIES_STREAMS
+        val action = if (isVod) dev.oxyroid.parser.xtream.XtreamParser.Action.GET_VOD_STREAMS
+        else dev.oxyroid.parser.xtream.XtreamParser.Action.GET_SERIES_STREAMS
 
         extensionContributionRunCoordinator.withPlaylists(listOf(playlistUrl)) {
             val playlistStrategy = settings[PreferencesKeys.PLAYLIST_STRATEGY]
@@ -492,7 +492,7 @@ internal class PlaylistRepositoryImpl @Inject constructor(
                 currentCoroutineContext().ensureActive()
                 val categoryId = category.categoryId ?: continue
                 val categoryName = category.categoryName.orEmpty()
-                val url = XtreamParser.createActionUrl(
+                val url = dev.oxyroid.parser.xtream.XtreamParser.createActionUrl(
                     basicUrl,
                     username,
                     password,
