@@ -112,6 +112,8 @@ class TvHomeViewModel @Inject constructor(
     val remoteControlCode: StateFlow<Int?> = tvRepository.broadcastCodeOnTv
     val remoteDirections = dPadReactionService.incoming
 
+    private val activeImportIds = java.util.Collections.synchronizedSet(mutableSetOf<java.util.UUID>())
+
     /** Guavaplayer: visible feedback on the TV while a playlist import is queued or running. */
     val importStatus: StateFlow<TvImportStatus?> = workManager
         .getWorkInfosByTagFlow(com.m3u.data.worker.SubscriptionWorker.TAG)
@@ -121,7 +123,27 @@ class TvHomeViewModel @Inject constructor(
                 it.state == androidx.work.WorkInfo.State.ENQUEUED ||
                     it.state == androidx.work.WorkInfo.State.BLOCKED
             }
-            val info = running ?: queued ?: return@map null
+            infos.filter { it.state == androidx.work.WorkInfo.State.RUNNING || it.state == androidx.work.WorkInfo.State.ENQUEUED }
+                .forEach { activeImportIds += it.id }
+            val info = running ?: queued
+            if (info == null) {
+                // Show how the last import of this session ended (success or error).
+                val finished = infos.lastOrNull {
+                    it.id in activeImportIds && it.state.isFinished
+                } ?: return@map null
+                val out = finished.outputData
+                return@map TvImportStatus(
+                    title = out.getString(com.m3u.data.worker.SubscriptionWorker.OUTPUT_STRING_TITLE),
+                    count = out.getInt(com.m3u.data.worker.SubscriptionWorker.OUTPUT_INT_COUNT, -1)
+                        .takeIf { it >= 0 },
+                    saving = false,
+                    queued = false,
+                    finished = true,
+                    succeeded = finished.state == androidx.work.WorkInfo.State.SUCCEEDED,
+                    error = out.getString(com.m3u.data.worker.SubscriptionWorker.OUTPUT_STRING_ERROR),
+                    workId = finished.id.toString(),
+                )
+            }
             val progress = info.progress
             TvImportStatus(
                 title = progress.getString(com.m3u.data.worker.SubscriptionWorker.PROGRESS_STRING_TITLE),
@@ -129,6 +151,7 @@ class TvHomeViewModel @Inject constructor(
                     .takeIf { it >= 0 },
                 saving = progress.getBoolean(com.m3u.data.worker.SubscriptionWorker.PROGRESS_BOOLEAN_SAVING, false),
                 queued = running == null,
+                workId = info.id.toString(),
             )
         }
         .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), null)
@@ -872,4 +895,8 @@ data class TvImportStatus(
     val count: Int?,
     val saving: Boolean,
     val queued: Boolean,
+    val finished: Boolean = false,
+    val succeeded: Boolean = false,
+    val error: String? = null,
+    val workId: String = "",
 )

@@ -8,4 +8,6 @@
     <string name="guava_send_to_tv_done">Playlist envoyée à la TV</string>
     <string name="guava_send_to_tv_failed">Impossible d’envoyer la playlist. Connecte-toi d’abord à la TV (bouton télécommande).</string>
     <string name="guava_send_to_tv_unsupported">Seuls les liens M3U et les comptes Xtream peuvent être envoyés à la TV.</string>
+    <string name="guava_import_done">Import de %1$s terminé : %2$d éléments</string>
+    <string name="guava_import_failed">Échec de l’import de %1$s : %2$s</string>
 </resources>

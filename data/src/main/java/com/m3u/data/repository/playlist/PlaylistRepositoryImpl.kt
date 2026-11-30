@@ -347,6 +347,10 @@ internal class PlaylistRepositoryImpl @Inject constructor(
                 if (requiredSeries) add(seriesPlaylistUrl)
             }
             callback(0)
+            // Guavaplayer: O(1) category lookups (was a linear search per item).
+            val liveCategoryNames = liveCategories.associate { it.categoryId to it.categoryName }
+            val vodCategoryNames = vodCategories.associate { it.categoryId to it.categoryName }
+            val serialCategoryNames = serialCategories.associate { it.categoryId to it.categoryName }
             val stagedChannels = xtreamParser.parse(input).map { current ->
                 when (current) {
                     is XtreamLive -> StagedChannel(
@@ -355,10 +359,7 @@ internal class PlaylistRepositoryImpl @Inject constructor(
                             username = username,
                             password = password,
                             playlistUrl = livePlaylistUrl,
-                            category = liveCategories
-                                .find { it.categoryId == current.categoryId }
-                                ?.categoryName
-                                .orEmpty(),
+                            category = liveCategoryNames[current.categoryId].orEmpty(),
                             containerExtension = liveContainerExtension,
                         ),
                         preservationRelationId = current.streamId?.toString(),
@@ -370,10 +371,7 @@ internal class PlaylistRepositoryImpl @Inject constructor(
                             username = username,
                             password = password,
                             playlistUrl = vodPlaylistUrl,
-                            category = vodCategories
-                                .find { it.categoryId == current.categoryId }
-                                ?.categoryName
-                                .orEmpty(),
+                            category = vodCategoryNames[current.categoryId].orEmpty(),
                         ),
                         preservationRelationId = current.streamId?.toString(),
                     )
@@ -385,10 +383,7 @@ internal class PlaylistRepositoryImpl @Inject constructor(
                             username = username,
                             password = password,
                             playlistUrl = seriesPlaylistUrl,
-                            category = serialCategories
-                                .find { it.categoryId == current.categoryId }
-                                ?.categoryName
-                                .orEmpty(),
+                            category = serialCategoryNames[current.categoryId].orEmpty(),
                         ),
                         preservationRelationId = current.seriesId?.toString(),
                     )

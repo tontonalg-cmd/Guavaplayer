@@ -179,9 +179,21 @@ fun App(
             )
         }
 
-        importStatus?.let { status ->
+        var dismissedImportId by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(importStatus?.workId, importStatus?.finished) {
+            val status = importStatus
+            if (status != null && status.finished) {
+                kotlinx.coroutines.delay(if (status.succeeded) 60_000L else 10 * 60_000L)
+                dismissedImportId = status.workId
+            }
+        }
+        importStatus?.takeUnless { it.finished && it.workId == dismissedImportId }?.let { status ->
             val name = status.title?.takeIf { it.isNotBlank() } ?: "playlist"
             val label = when {
+                status.finished && status.succeeded ->
+                    stringResource(string.guava_import_done, name, status.count ?: 0)
+                status.finished ->
+                    stringResource(string.guava_import_failed, name, status.error ?: "?")
                 status.queued -> stringResource(string.guava_import_queued)
                 status.saving -> stringResource(string.guava_import_saving, name, status.count ?: 0)
                 status.count == null -> stringResource(string.guava_import_connecting, name)

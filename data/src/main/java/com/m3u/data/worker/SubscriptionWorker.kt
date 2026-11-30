@@ -118,6 +118,11 @@ class SubscriptionWorker @AssistedInject constructor(
                             var total = 0
                             playlistRepository.m3uOrThrow(title, url) { count ->
                                 total = count
+                                val now = android.os.SystemClock.elapsedRealtime()
+                                if (count != 0 && now - lastProgressAt < PROGRESS_INTERVAL_MS) {
+                                    return@m3uOrThrow
+                                }
+                                lastProgressAt = now
                                 setProgressAsync(workDataOf(PROGRESS_INT_COUNT to count, PROGRESS_STRING_TITLE to title))
                                 val notification = createN10nBuilder()
                                     .setContentText(findChannelProgressContentText(count))
@@ -130,13 +135,15 @@ class SubscriptionWorker @AssistedInject constructor(
                             createN10nBuilder()
                                 .setContentText(findCompleteContentText(total))
                                 .buildThenNotify()
-                            Result.success()
+                            Result.success(
+                                workDataOf(OUTPUT_INT_COUNT to total, OUTPUT_STRING_TITLE to title)
+                            )
                         }
                         result
                     } catch (cancelled: CancellationException) {
                         throw cancelled
-                    } catch (error: Exception) {
-                        throw error
+                    } catch (error: Throwable) {
+                        Result.failure(failureData(error))
                     }
                 }
             }
@@ -225,6 +232,12 @@ class SubscriptionWorker @AssistedInject constructor(
                                 return@xtreamOrThrow
                             }
                             total = count
+                            // Guavaplayer: progress updates are costly on weak devices; throttle them.
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            if (count != 0 && now - lastProgressAt < PROGRESS_INTERVAL_MS) {
+                                return@xtreamOrThrow
+                            }
+                            lastProgressAt = now
                             setProgressAsync(workDataOf(PROGRESS_INT_COUNT to count, PROGRESS_STRING_TITLE to title))
                             val notification = createN10nBuilder()
                                 .setContentText(findChannelProgressContentText(count))
@@ -235,16 +248,18 @@ class SubscriptionWorker @AssistedInject constructor(
                         createN10nBuilder()
                             .setContentText(findCompleteContentText(total))
                             .buildThenNotify()
-                        Result.success()
+                        Result.success(
+                            workDataOf(OUTPUT_INT_COUNT to total, OUTPUT_STRING_TITLE to title)
+                        )
                         } catch (cancelled: CancellationException) {
                             throw cancelled
-                        } catch (e: Exception) {
+                        } catch (e: Throwable) {
                             createN10nBuilder()
                                 .setContentText(context.getString(string.ui_error_unknown))
                                 .setActions(retryAction)
                                 .setColor(Color.RED)
                                 .buildThenNotify()
-                            Result.failure()
+                            Result.failure(failureData(e))
                         }
                     }
                 }
@@ -256,6 +271,16 @@ class SubscriptionWorker @AssistedInject constructor(
             }
         }
     }
+
+    private var lastProgressAt = 0L
+
+    private fun failureData(e: Throwable) = workDataOf(
+        OUTPUT_STRING_TITLE to title,
+        OUTPUT_STRING_ERROR to (
+            (if (e is OutOfMemoryError) "Mémoire insuffisante (OutOfMemoryError)" else e.javaClass.simpleName) +
+                (e.message?.let { ": " + it.take(300) } ?: "")
+            ),
+    )
 
     private fun createChannel() {
         val channel = NotificationChannel(
@@ -361,6 +386,10 @@ class SubscriptionWorker @AssistedInject constructor(
         const val PROGRESS_INT_COUNT = "progress-count"
         const val PROGRESS_BOOLEAN_SAVING = "progress-saving"
         const val PROGRESS_STRING_TITLE = "progress-title"
+        const val OUTPUT_STRING_ERROR = "output-error"
+        const val OUTPUT_STRING_TITLE = "output-title"
+        const val OUTPUT_INT_COUNT = "output-count"
+        private const val PROGRESS_INTERVAL_MS = 1_500L
         const val TAG = "subscription"
 
         fun m3u(
