@@ -73,6 +73,7 @@ internal fun GuavaLibraryScreen(
     val categoryFocus = remember { FocusRequester() }
     val player by viewModel.player.collectAsStateWithLifecycle()
     val currentChannel by viewModel.currentChannel.collectAsStateWithLifecycle()
+    val playbackError by viewModel.playbackError.collectAsStateWithLifecycle()
 
     // Leaving the library stops the mini player.
     DisposableEffect(Unit) {
@@ -243,6 +244,21 @@ internal fun GuavaLibraryScreen(
                                 surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
                                 modifier = Modifier.fillMaxSize()
                             )
+                            playbackError?.let { message ->
+                                Text(
+                                    text = message,
+                                    color = Color.White,
+                                    fontFamily = TvFonts.Body,
+                                    fontSize = 12.sp,
+                                    maxLines = 4,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .fillMaxWidth()
+                                        .background(Color(0xCC8B1E2D))
+                                        .padding(8.dp)
+                                )
+                            }
                         } else {
                             Text(
                                 text = stringResource(string.guava_preview_hint),

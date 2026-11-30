@@ -45,6 +45,7 @@ fun TvPlayerScreen(
     channel: Channel?,
     isPlaying: Boolean,
     playbackState: Int,
+    error: String? = null,
     onPlayPause: () -> Unit,
     onBack: () -> Unit,
     onClose: () -> Unit
@@ -67,6 +68,19 @@ fun TvPlayerScreen(
                 player = player,
                 surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
                 modifier = Modifier.fillMaxSize()
+            )
+        }
+        if (error != null) {
+            Text(
+                text = error,
+                color = Color.White,
+                fontSize = 18.sp,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xCC8B1E2D))
+                    .padding(horizontal = 24.dp, vertical = 16.dp)
             )
         }
         Row(

@@ -117,6 +117,19 @@ class TvHomeViewModel @Inject constructor(
     val currentChannel: StateFlow<Channel?> = playerManager.channel
     val isPlaying: StateFlow<Boolean> = playerManager.isPlaying
     val playbackState: StateFlow<Int> = playerManager.playbackState
+
+    /** Guavaplayer: readable playback error, shown on screen (no adb on Fire TV). */
+    val playbackError: StateFlow<String?> = playerManager.playbackException
+        .map { e ->
+            e?.let {
+                val cause = generateSequence(it.cause) { c -> c.cause }.lastOrNull()
+                buildString {
+                    append(it.errorCodeName)
+                    (cause?.message ?: it.message)?.let { msg -> append(" : ").append(msg.take(200)) }
+                }
+            }
+        }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), null)
     val remoteControlCode: StateFlow<Int?> = tvRepository.broadcastCodeOnTv
     val remoteDirections = dPadReactionService.incoming
 
