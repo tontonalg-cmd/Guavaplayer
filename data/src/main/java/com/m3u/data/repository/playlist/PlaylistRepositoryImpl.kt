@@ -79,6 +79,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.json.decodeToSequence
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
@@ -446,6 +448,108 @@ internal class PlaylistRepositoryImpl @Inject constructor(
             } finally {
                 staging.close()
             }
+        }
+    }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    override suspend fun xtreamByCategoryOrThrow(
+        title: String,
+        basicUrl: String,
+        username: String,
+        password: String,
+        type: String,
+        callback: (count: Int) -> Unit
+    ): Unit = PlaylistDataMaintenanceCoordinator.withExclusive {
+        require(type == DataSource.Xtream.TYPE_VOD || type == DataSource.Xtream.TYPE_SERIES) {
+            "xtreamByCategoryOrThrow only supports vod and series"
+        }
+        val isVod = type == DataSource.Xtream.TYPE_VOD
+        val input = XtreamInput(basicUrl, username, password, type)
+        val output = withContext(Dispatchers.IO) { xtreamParser.getXtreamOutput(input) }
+        val playlistUrl = XtreamInput.encodeToPlaylistUrl(
+            input = input,
+            serverProtocol = output.serverProtocol,
+            port = output.port
+        )
+        val categories = if (isVod) output.vodCategories else output.serialCategories
+        val action = if (isVod) XtreamParser.Action.GET_VOD_STREAMS
+        else XtreamParser.Action.GET_SERIES_STREAMS
+
+        extensionContributionRunCoordinator.withPlaylists(listOf(playlistUrl)) {
+            val playlistStrategy = settings[PreferencesKeys.PLAYLIST_STRATEGY]
+            val preserved: Set<String> = if (playlistStrategy == PlaylistStrategy.KEEP) {
+                channelDao.getFavOrHiddenRelationIdsByPlaylistUrl(playlistUrl).toHashSet()
+            } else {
+                emptySet()
+            }
+            database.withTransaction {
+                deleteChannelsForImport(playlistUrl, playlistStrategy)
+                playlistDao.insertOrReplace(currentXtreamPlaylist(title, playlistUrl))
+            }
+            var total = 0
+            callback(0)
+            for (category in categories) {
+                currentCoroutineContext().ensureActive()
+                val categoryId = category.categoryId ?: continue
+                val categoryName = category.categoryName.orEmpty()
+                val url = XtreamParser.createActionUrl(
+                    basicUrl,
+                    username,
+                    password,
+                    action,
+                    "category_id" to categoryId,
+                )
+                val channels: List<Channel> = withContext(Dispatchers.IO) {
+                    val request = Request.Builder().url(url).build()
+                    okHttpClient.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) return@use emptyList()
+                        val body = response.body ?: return@use emptyList()
+                        body.byteStream().use { stream ->
+                            if (isVod) {
+                                XTREAM_CATEGORY_JSON
+                                    .decodeToSequence<XtreamVod>(stream)
+                                    .filter { it.streamId?.toString() !in preserved }
+                                    .map {
+                                        it.toChannel(
+                                            basicUrl = basicUrl,
+                                            username = username,
+                                            password = password,
+                                            playlistUrl = playlistUrl,
+                                            category = categoryName,
+                                        )
+                                    }
+                                    .toList()
+                            } else {
+                                XTREAM_CATEGORY_JSON
+                                    .decodeToSequence<XtreamSerial>(stream)
+                                    .filter { it.seriesId?.toString() !in preserved }
+                                    .map {
+                                        it.asChannel(
+                                            basicUrl = basicUrl,
+                                            username = username,
+                                            password = password,
+                                            playlistUrl = playlistUrl,
+                                            category = categoryName,
+                                        )
+                                    }
+                                    .toList()
+                            }
+                        }
+                    }
+                }
+                channels.chunked(500).forEach { chunk ->
+                    database.withTransaction {
+                        channelDao.insertOrReplaceAll(*chunk.toTypedArray())
+                    }
+                }
+                total += channels.size
+                callback(total)
+            }
+            channelDao.deleteOrphanedMetadata(playlistUrl)
+            replaceExtensionContributions(
+                cancelPlaylistUrls = listOf(playlistUrl),
+                schedulePlaylistUrls = listOf(playlistUrl),
+            )
         }
     }
 
@@ -1480,3 +1584,10 @@ private fun normalizePlaylistTitle(title: String): String? =
     title
         .normalizePlaylistInputForSubmission(PlaylistInputKind.TITLE)
         .takeIf(String::isNotEmpty)
+
+@OptIn(ExperimentalSerializationApi::class)
+private val XTREAM_CATEGORY_JSON = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+    isLenient = true
+}

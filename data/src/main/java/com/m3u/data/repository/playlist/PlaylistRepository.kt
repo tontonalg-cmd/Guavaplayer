@@ -44,6 +44,19 @@ interface PlaylistRepository {
         callback: (count: Int) -> Unit = {}
     )
 
+    /**
+     * Guavaplayer: import Xtream VOD or series one category at a time
+     * (small requests, small transactions, low memory), so weak devices can cope.
+     */
+    suspend fun xtreamByCategoryOrThrow(
+        title: String,
+        basicUrl: String,
+        username: String,
+        password: String,
+        type: String,
+        callback: (count: Int) -> Unit = {}
+    )
+
     suspend fun insertEpgAsPlaylist(title: String, epg: String)
 
     suspend fun refresh(

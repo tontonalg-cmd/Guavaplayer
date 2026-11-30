@@ -208,9 +208,9 @@ class SubscriptionWorker @AssistedInject constructor(
                         try {
                         val type = url?.let { XtreamInput.decodeFromPlaylistUrlOrNull(it)?.type }
                         var total = 0
-                        playlistRepository.xtreamOrThrow(
-                            effectiveTitle, basicUrl, username, password, type
-                        ) { count ->
+                        var offset = 0
+                        // Guavaplayer: one progress handler for every import phase; counts are cumulative.
+                        val onProgress: (Int) -> Unit = progress@{ count ->
                             if (count == PlaylistRepository.PROGRESS_SAVING) {
                                 setProgressAsync(
                                     workDataOf(
@@ -229,21 +229,47 @@ class SubscriptionWorker @AssistedInject constructor(
                                     .setOngoing(true)
                                     .build()
                                 notificationManager.notify(notificationId, notification)
-                                return@xtreamOrThrow
+                                return@progress
                             }
-                            total = count
-                            // Guavaplayer: progress updates are costly on weak devices; throttle them.
+                            total = offset + count
+                            // Progress updates are costly on weak devices; throttle them.
                             val now = android.os.SystemClock.elapsedRealtime()
                             if (count != 0 && now - lastProgressAt < PROGRESS_INTERVAL_MS) {
-                                return@xtreamOrThrow
+                                return@progress
                             }
                             lastProgressAt = now
-                            setProgressAsync(workDataOf(PROGRESS_INT_COUNT to count, PROGRESS_STRING_TITLE to title))
+                            setProgressAsync(workDataOf(PROGRESS_INT_COUNT to total, PROGRESS_STRING_TITLE to title))
                             val notification = createN10nBuilder()
-                                .setContentText(findChannelProgressContentText(count))
+                                .setContentText(findChannelProgressContentText(total))
                                 .setActions(cancelAction)
                                 .build()
                             notificationManager.notify(notificationId, notification)
+                        }
+                        if (type == null) {
+                            // Whole account: live channels first (usable quickly), then movies
+                            // and series one category at a time (low memory, fails softly).
+                            playlistRepository.xtreamOrThrow(
+                                effectiveTitle, basicUrl, username, password,
+                                DataSource.Xtream.TYPE_LIVE, onProgress
+                            )
+                            offset = total
+                            playlistRepository.xtreamByCategoryOrThrow(
+                                effectiveTitle, basicUrl, username, password,
+                                DataSource.Xtream.TYPE_VOD, onProgress
+                            )
+                            offset = total
+                            playlistRepository.xtreamByCategoryOrThrow(
+                                effectiveTitle, basicUrl, username, password,
+                                DataSource.Xtream.TYPE_SERIES, onProgress
+                            )
+                        } else if (type == DataSource.Xtream.TYPE_LIVE) {
+                            playlistRepository.xtreamOrThrow(
+                                effectiveTitle, basicUrl, username, password, type, onProgress
+                            )
+                        } else {
+                            playlistRepository.xtreamByCategoryOrThrow(
+                                effectiveTitle, basicUrl, username, password, type, onProgress
+                            )
                         }
                         createN10nBuilder()
                             .setContentText(findCompleteContentText(total))
