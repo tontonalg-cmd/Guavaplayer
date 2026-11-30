@@ -81,6 +81,15 @@ fun App(
             surface = TvSurface.Player
         }
     }
+    LaunchedEffect(viewModel) {
+        viewModel.openPlayerRequests.collect {
+            fullscreenFromPreview = false
+            surface = TvSurface.Player
+        }
+    }
+    LaunchedEffect(surface) {
+        viewModel.fullscreenActive.value = surface == TvSurface.Player
+    }
 
     val backTarget = tvAppBackTarget(
         playerVisible = surface == TvSurface.Player,

@@ -317,10 +317,11 @@ class TvHomeViewModel @Inject constructor(
         searchJob?.cancel()
         searchJob = viewModelScope.launch(Dispatchers.Default) {
             kotlinx.coroutines.delay(250)
-            val needle = query.normalizedForSearch()
+            // "mob land" must find "MobLand": compare letters and digits only.
+            val needle = query.normalizedForSearch().compactForSearch()
             val results = if (needle.length < 2) emptyList() else _state.value.channels
                 .asSequence()
-                .filter { it.title.normalizedForSearch().contains(needle) }
+                .filter { it.title.normalizedForSearch().compactForSearch().contains(needle) }
                 .take(500)
                 .toList()
             _state.update { it.copy(searchResults = results) }
@@ -340,6 +341,46 @@ class TvHomeViewModel @Inject constructor(
         nowPlayingJob = viewModelScope.launch(Dispatchers.IO) {
             kotlinx.coroutines.delay(300)
             _nowPlaying.value = runCatching { programmeRepository.getProgrammeCurrently(channel.id) }.getOrNull()
+        }
+    }
+
+    /** True while the full-screen player is shown: the mini player must not grab the video. */
+    val fullscreenActive = MutableStateFlow(false)
+
+    private val _openPlayerRequests = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Guavaplayer: emitted when an episode starts and the full-screen player must open. */
+    val openPlayerRequests: kotlinx.coroutines.flow.SharedFlow<Unit> = _openPlayerRequests
+
+    private val _series = MutableStateFlow<TvSeriesState?>(null)
+
+    /** Guavaplayer: seasons/episodes panel of the series opened on TV. */
+    val series: StateFlow<TvSeriesState?> = _series.asStateFlow()
+
+    fun openSeries(channel: Channel) {
+        _series.value = TvSeriesState(series = channel, loading = true)
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = runCatching { playlistRepository.readEpisodesOrThrow(channel) }
+            _series.update { current ->
+                if (current?.series?.id != channel.id) current
+                else current.copy(
+                    loading = false,
+                    episodes = result.getOrDefault(emptyList()),
+                    error = result.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName },
+                )
+            }
+        }
+    }
+
+    fun closeSeries() {
+        _series.value = null
+    }
+
+    fun playEpisode(episode: com.m3u.data.parser.xtream.XtreamEpisodeInfo) {
+        val seriesChannel = _series.value?.series ?: return
+        viewModelScope.launch {
+            playerManager.play(MediaCommand.XtreamEpisode(channelId = seriesChannel.id, episode = episode))
+            _openPlayerRequests.tryEmit(Unit)
         }
     }
 
@@ -1048,6 +1089,8 @@ data class TvCategory(
     val count: Int,
 )
 
+private fun String.compactForSearch(): String = filter(Char::isLetterOrDigit)
+
 private fun String.normalizedForSearch(): String =
     java.text.Normalizer.normalize(this, java.text.Normalizer.Form.NFD)
         .replace(Regex("\\p{Mn}+"), "")
@@ -1059,3 +1102,10 @@ private val CATEGORY_LANGUAGE = Regex("""^\W*([A-Za-z]{2,3})\W*?\s*[|:\-\]]""")
 /** "FR | Sport", "FR: Cinéma", "[FR] Info", "FR - Jeunesse" → "FR". */
 internal fun categoryLanguage(name: String): String? =
     CATEGORY_LANGUAGE.find(name)?.groupValues?.get(1)?.uppercase()
+
+data class TvSeriesState(
+    val series: Channel,
+    val loading: Boolean = false,
+    val episodes: List<com.m3u.data.parser.xtream.XtreamEpisodeInfo> = emptyList(),
+    val error: String? = null,
+)

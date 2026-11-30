@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -76,6 +77,9 @@ internal fun GuavaLibraryScreen(
     val currentChannel by viewModel.currentChannel.collectAsStateWithLifecycle()
     val playbackError by viewModel.playbackError.collectAsStateWithLifecycle()
     val previewKey by viewModel.previewKey.collectAsStateWithLifecycle()
+    val fullscreenActive by viewModel.fullscreenActive.collectAsStateWithLifecycle()
+    val seriesState by viewModel.series.collectAsStateWithLifecycle()
+    val isSeries = selected?.type == DataSource.Xtream.TYPE_SERIES
 
     // Leaving the library stops the mini player.
     DisposableEffect(Unit) {
@@ -89,6 +93,7 @@ internal fun GuavaLibraryScreen(
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
@@ -299,7 +304,7 @@ internal fun GuavaLibraryScreen(
                             .background(Color.Black)
                     ) {
                         val previewPlayer = player
-                        if (previewPlayer != null && currentChannel != null) {
+                        if (previewPlayer != null && currentChannel != null && !fullscreenActive) {
                             androidx.compose.runtime.key(previewKey) {
                                 PlayerSurface(
                                     player = previewPlayer,
@@ -430,10 +435,138 @@ internal fun GuavaLibraryScreen(
                     itemsIndexed(state.categoryChannels, key = { _, c -> c.id }) { _, channel ->
                         ChannelCard(
                             channel = channel,
-                            onPlay = { onPlay(channel) },
+                            onPlay = {
+                                if (isSeries) viewModel.openSeries(channel) else onPlay(channel)
+                            },
                             compact = true,
                             modifier = Modifier.aspectRatio(2f / 3f)
                         )
+                    }
+                }
+            }
+        }
+    }
+    seriesState?.let { seriesPanel ->
+        SeriesEpisodesPanel(
+            state = seriesPanel,
+            onEpisode = viewModel::playEpisode,
+            onClose = viewModel::closeSeries,
+        )
+    }
+    }
+}
+
+@Composable
+private fun SeriesEpisodesPanel(
+    state: TvSeriesState,
+    onEpisode: (com.m3u.data.parser.xtream.XtreamEpisodeInfo) -> Unit,
+    onClose: () -> Unit,
+) {
+    androidx.activity.compose.BackHandler(onBack = onClose)
+    val firstEpisode = remember { FocusRequester() }
+    LaunchedEffect(state.episodes.isNotEmpty()) {
+        if (state.episodes.isNotEmpty()) {
+            yield()
+            runCatching { firstEpisode.requestFocus() }
+        }
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(32.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(TvColors.Background.copy(alpha = 0.96f))
+            .padding(40.dp)
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.width(260.dp)
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(2f / 3f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(TvColors.Surface)
+            ) {
+                AsyncImage(
+                    model = state.series.cover,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Text(
+                text = state.series.title,
+                color = TvColors.TextPrimary,
+                fontFamily = TvFonts.Body,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        ) {
+            Text(
+                text = stringResource(string.guava_series_episodes),
+                color = TvColors.TextSecondary,
+                fontFamily = TvFonts.Body,
+                fontSize = 18.sp,
+            )
+            when {
+                state.loading -> Text(
+                    text = stringResource(string.guava_series_loading),
+                    color = TvColors.TextSecondary,
+                    fontFamily = TvFonts.Body,
+                    fontSize = 16.sp,
+                )
+                state.error != null || state.episodes.isEmpty() -> Text(
+                    text = stringResource(string.guava_series_empty) +
+                        (state.error?.let { " (" + it.take(120) + ")" } ?: ""),
+                    color = TvColors.TextSecondary,
+                    fontFamily = TvFonts.Body,
+                    fontSize = 16.sp,
+                )
+                else -> LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .focusGroup()
+                ) {
+                    itemsIndexed(state.episodes, key = { index, e -> e.id ?: index.toString() }) { index, episode ->
+                        FocusFrame(
+                            onClick = { onEpisode(episode) },
+                            focusRequester = firstEpisode.takeIf { index == 0 },
+                            focusedScale = 1.02f,
+                            focusedBorderWidth = 2.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { focused ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = episode.episodeNum?.let { "E$it" } ?: "",
+                                    color = if (focused) TvColors.OnFocus else Color(0xFFF7A1B9),
+                                    fontFamily = TvFonts.Body,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.width(64.dp)
+                                )
+                                Text(
+                                    text = episode.title.orEmpty(),
+                                    color = if (focused) TvColors.OnFocus else TvColors.TextPrimary,
+                                    fontFamily = TvFonts.Body,
+                                    fontSize = 17.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -479,35 +612,74 @@ private fun GuavaSearchField(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        contentAlignment = Alignment.CenterStart,
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (focused) TvColors.Focus else TvColors.Surface.copy(alpha = 0.86f))
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-    ) {
-        if (query.isEmpty()) {
+    // Guavaplayer: the keyboard opens only after OK, not as soon as the field gets focus.
+    var editing by remember { mutableStateOf(false) }
+    var hadFocus by remember(editing) { mutableStateOf(false) }
+    val fieldFocus = remember { FocusRequester() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(editing) {
+        if (editing) {
+            yield()
+            runCatching { fieldFocus.requestFocus() }
+            keyboard?.show()
+        }
+    }
+    if (!editing) {
+        FocusFrame(
+            onClick = { editing = true },
+            focusedScale = 1.04f,
+            shape = RoundedCornerShape(20.dp),
+            modifier = modifier
+        ) { focused ->
             Text(
-                text = stringResource(string.guava_search_hint),
-                color = if (focused) TvColors.OnFocus.copy(alpha = 0.7f) else TvColors.TextMuted,
+                text = query.ifEmpty { stringResource(string.guava_search_hint) },
+                color = when {
+                    focused -> TvColors.OnFocus
+                    query.isEmpty() -> TvColors.TextMuted
+                    else -> TvColors.TextPrimary
+                },
                 fontFamily = TvFonts.Body,
                 fontSize = 15.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
             )
         }
-        androidx.compose.foundation.text.BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(
-                color = if (focused) TvColors.OnFocus else TvColors.TextPrimary,
-                fontSize = 15.sp,
-                fontFamily = TvFonts.Body,
-            ),
-            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFFF7A1B9)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .onFocusChanged { focused = it.isFocused }
-        )
+    } else {
+        Box(
+            contentAlignment = Alignment.CenterStart,
+            modifier = modifier
+                .clip(RoundedCornerShape(20.dp))
+                .background(TvColors.Focus)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            androidx.compose.foundation.text.BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    color = TvColors.OnFocus,
+                    fontSize = 15.sp,
+                    fontFamily = TvFonts.Body,
+                ),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                ),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                    onSearch = {
+                        keyboard?.hide()
+                        editing = false
+                    }
+                ),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(TvColors.OnFocus),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(fieldFocus)
+                    .onFocusChanged {
+                        if (it.isFocused) hadFocus = true
+                        else if (hadFocus) editing = false
+                    }
+            )
+        }
     }
 }

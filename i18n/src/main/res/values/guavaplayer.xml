@@ -27,4 +27,7 @@
     <string name="guava_language_none">provider order</string>
     <string name="guava_search_results">Results (%1$d)</string>
     <string name="guava_search_hint">Search a channel</string>
+    <string name="guava_series_episodes">Episodes</string>
+    <string name="guava_series_loading">Loading episodes…</string>
+    <string name="guava_series_empty">No episodes found</string>
 </resources>
