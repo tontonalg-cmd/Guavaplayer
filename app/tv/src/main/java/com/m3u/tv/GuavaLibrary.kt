@@ -25,6 +25,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
+import androidx.media3.ui.compose.PlayerSurface
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +71,13 @@ internal fun GuavaLibraryScreen(
     val isLive = selected?.type == null || selected.type == DataSource.Xtream.TYPE_LIVE
     var focusedChannel by remember { mutableStateOf<Channel?>(null) }
     val categoryFocus = remember { FocusRequester() }
+    val player by viewModel.player.collectAsStateWithLifecycle()
+    val currentChannel by viewModel.currentChannel.collectAsStateWithLifecycle()
+
+    // Leaving the library stops the mini player.
+    DisposableEffect(Unit) {
+        onDispose { viewModel.releasePlayer() }
+    }
 
     LaunchedEffect(selected?.url, state.categories.isNotEmpty()) {
         if (state.categories.isNotEmpty()) {
@@ -117,7 +128,7 @@ internal fun GuavaLibraryScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(vertical = 4.dp),
                 modifier = Modifier
-                    .width(280.dp)
+                    .width(210.dp)
                     .fillMaxHeight()
                     .background(TvColors.Surface.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
                     .padding(8.dp)
@@ -174,8 +185,9 @@ internal fun GuavaLibraryScreen(
                 ) {
                     itemsIndexed(state.categoryChannels, key = { _, c -> c.id }) { index, channel ->
                         FocusFrame(
-                            onClick = { onPlay(channel) },
+                            onClick = { viewModel.previewOrFullscreen(channel) },
                             onFocus = { focusedChannel = channel },
+                            selected = channel.id == currentChannel?.id,
                             focusedScale = 1.02f,
                             focusedBorderWidth = 2.dp,
                             modifier = Modifier.fillMaxWidth()
@@ -209,41 +221,78 @@ internal fun GuavaLibraryScreen(
                     }
                 }
 
-                // Preview of the focused channel
+                // Mini player (Smarters-like) + info of the focused channel
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier
-                        .width(320.dp)
+                        .width(330.dp)
                         .fillMaxHeight()
-                        .background(TvColors.Surface.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-                        .padding(20.dp)
                 ) {
-                    val preview = focusedChannel?.takeIf { it.playlistUrl == selected?.url }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.Black)
+                    ) {
+                        val previewPlayer = player
+                        if (previewPlayer != null && currentChannel != null) {
+                            PlayerSurface(
+                                player = previewPlayer,
+                                surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(string.guava_preview_hint),
+                                color = TvColors.TextSecondary,
+                                fontFamily = TvFonts.Body,
+                                fontSize = 15.sp,
+                                modifier = Modifier.padding(24.dp)
+                            )
+                        }
+                    }
+                    val info = focusedChannel?.takeIf { it.playlistUrl == selected?.url }
+                        ?: currentChannel
                         ?: state.categoryChannels.firstOrNull()
-                    if (preview != null) {
-                        ChannelLogo(
-                            preview.cover,
-                            Modifier
+                    if (info != null) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(16f / 9f)
-                        )
-                        Text(
-                            text = preview.title,
-                            color = TvColors.TextPrimary,
-                            fontFamily = TvFonts.Body,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = preview.category,
-                            color = TvColors.TextSecondary,
-                            fontFamily = TvFonts.Body,
-                            fontSize = 15.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                                .weight(1f)
+                                .background(TvColors.Surface.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                                .padding(16.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ChannelLogo(info.cover, Modifier.size(width = 72.dp, height = 44.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = info.title,
+                                    color = TvColors.TextPrimary,
+                                    fontFamily = TvFonts.Body,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Text(
+                                text = info.category,
+                                color = TvColors.TextSecondary,
+                                fontFamily = TvFonts.Body,
+                                fontSize = 15.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = stringResource(string.guava_preview_ok_hint),
+                                color = TvColors.TextMuted,
+                                fontFamily = TvFonts.Body,
+                                fontSize = 13.sp,
+                            )
+                        }
                     }
                 }
             } else {

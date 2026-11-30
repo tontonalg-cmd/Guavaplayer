@@ -13,4 +13,7 @@
     <string name="guava_tab_live">TV en direct</string>
     <string name="guava_tab_movies">Films</string>
     <string name="guava_tab_series">Séries</string>
+    <string name="guava_preview_hint">Appuie sur OK sur une chaîne pour l’aperçu</string>
+    <string name="guava_preview_ok_hint">OK : aperçu  ·  OK à nouveau : plein écran</string>
+    <string name="guava_resume">Reprendre : %1$s</string>
 </resources>

@@ -159,11 +159,9 @@ fun TvBrowsePane(
             EmptyLibraryScreen()
         } else {
             when (destination) {
-                TvDestination.Home -> HomeScreen(
+                TvDestination.Home -> GuavaHomeScreen(
                     state = state,
-                    onOpenLibrary = onOpenLibrary,
                     onPlaylist = onPlaylist,
-                    onPlay = onPlay,
                     onPlayRecent = onPlayRecent
                 )
 

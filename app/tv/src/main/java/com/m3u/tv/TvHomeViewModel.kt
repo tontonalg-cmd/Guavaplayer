@@ -236,6 +236,23 @@ class TvHomeViewModel @Inject constructor(
         loadChannels(playlist.url)
     }
 
+    private val _fullscreenRequests = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Guavaplayer: emitted when the mini player asks to go full screen. */
+    val fullscreenRequests: kotlinx.coroutines.flow.SharedFlow<Unit> = _fullscreenRequests
+
+    /**
+     * Guavaplayer (Smarters-like): first OK plays the channel in the mini player,
+     * OK again on the channel already playing opens it full screen.
+     */
+    fun previewOrFullscreen(channel: Channel) {
+        if (currentChannel.value?.id == channel.id && player.value != null) {
+            _fullscreenRequests.tryEmit(Unit)
+        } else {
+            play(channel)
+        }
+    }
+
     fun selectCategory(name: String) {
         if (_state.value.selectedCategory == name) return
         _state.update { it.copy(selectedCategory = name) }

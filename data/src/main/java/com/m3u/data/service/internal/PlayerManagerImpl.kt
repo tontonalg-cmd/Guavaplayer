@@ -296,7 +296,11 @@ class PlayerManagerImpl @Inject constructor(
                 val licenseType = channel.licenseType.orEmpty()
                 val licenseKey = channel.licenseKey.orEmpty()
 
-                channelRepository.reportPlayed(channel.id)
+                // Guavaplayer: "last seen" bookkeeping waits for the playlist maintenance lock,
+                // which an import can hold for a long time. Never block playback on it.
+                ioCoroutineScope.launch {
+                    runCatching { channelRepository.reportPlayed(channel.id) }
+                }
                 if (!providerSessionState.isCurrent(generation)) return
 
                 val playlist = playlistRepository.get(channel.playlistUrl)

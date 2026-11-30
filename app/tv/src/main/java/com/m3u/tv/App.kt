@@ -61,9 +61,18 @@ fun App(
     val currentDiagnosticsShareTitle by rememberUpdatedState(diagnosticsShareTitle)
     var destination by remember { mutableStateOf(TvDestination.Home) }
     var surface by remember { mutableStateOf(TvSurface.Browse) }
+    // Guavaplayer: full screen opened from the mini player keeps playing when closed.
+    var fullscreenFromPreview by remember { mutableStateOf(false) }
     val closePlayer = {
-        viewModel.releasePlayer()
+        if (!fullscreenFromPreview) viewModel.releasePlayer()
+        fullscreenFromPreview = false
         surface = TvSurface.Browse
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.fullscreenRequests.collect {
+            fullscreenFromPreview = true
+            surface = TvSurface.Player
+        }
     }
 
     val backTarget = tvAppBackTarget(
@@ -126,6 +135,7 @@ fun App(
                 onRefresh = viewModel::refreshSelectedPlaylist,
                 onPlay = {
                     viewModel.play(it)
+                    fullscreenFromPreview = false
                     surface = TvSurface.Player
                 },
                 onPlayRecent = {

@@ -537,9 +537,13 @@ internal class PlaylistRepositoryImpl @Inject constructor(
                         }
                     }
                 }
-                channels.chunked(500).forEach { chunk ->
+                // One transaction per category: far fewer database invalidations
+                // (every open screen re-queries on each one), which matters on weak devices.
+                if (channels.isNotEmpty()) {
                     database.withTransaction {
-                        channelDao.insertOrReplaceAll(*chunk.toTypedArray())
+                        channels.chunked(500).forEach { chunk ->
+                            channelDao.insertOrReplaceAll(*chunk.toTypedArray())
+                        }
                     }
                 }
                 total += channels.size
