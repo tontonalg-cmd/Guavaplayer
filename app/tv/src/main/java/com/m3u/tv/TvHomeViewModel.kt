@@ -51,6 +51,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import com.m3u.data.database.model.type
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -76,7 +78,13 @@ data class TvUiState(
     val providerSubscriptionTitle: String = "",
     val providerSubscriptionInProgress: Boolean = false,
     val providerSubscriptionFeedback: TvProviderSubscriptionFeedback? = null,
+    // Guavaplayer: TiviMate-like library (categories on the left, channels in the middle)
+    val categories: List<TvCategory> = emptyList(),
+    val channelsByCategory: Map<String, List<Channel>> = emptyMap(),
+    val selectedCategory: String? = null,
 ) {
+    val categoryChannels: List<Channel>
+        get() = selectedCategory?.let { channelsByCategory[it] } ?: emptyList()
     val channelCount: Int get() = counts.values.sum()
     val heroChannel: Channel? get() = recent ?: channels.firstOrNull()
 }
@@ -224,8 +232,13 @@ class TvHomeViewModel @Inject constructor(
 
     fun selectPlaylist(playlist: Playlist) {
         if (_state.value.selectedPlaylist?.url == playlist.url) return
-        _state.update { it.copy(selectedPlaylist = playlist) }
+        _state.update { it.copy(selectedPlaylist = playlist, selectedCategory = null) }
         loadChannels(playlist.url)
+    }
+
+    fun selectCategory(name: String) {
+        if (_state.value.selectedCategory == name) return
+        _state.update { it.copy(selectedCategory = name) }
     }
 
     fun refreshSelectedPlaylist() {
@@ -793,6 +806,9 @@ class TvHomeViewModel @Inject constructor(
             playlistRepository
                 .observeAllCounts()
                 .flowOn(Dispatchers.Default)
+                // Guavaplayer: counts change constantly during an import; don't reload
+                // tens of thousands of channels on every change (slow on Fire TV).
+                .conflate()
                 .collect { counts ->
                     val state = _state.value
                     val playlists = counts.keys
@@ -806,6 +822,7 @@ class TvHomeViewModel @Inject constructor(
                     val previous = state.selectedPlaylist
                     val selected = previous
                         ?.let { active -> playlists.firstOrNull { it.url == active.url } }
+                        ?: playlists.firstOrNull { it.type == DataSource.Xtream.TYPE_LIVE }
                         ?: playlists.firstOrNull()
                     val previousCount = previous?.let { playlist -> state.counts.countFor(playlist.url) }
                     val selectedCount = selected?.let { playlist -> counts.countFor(playlist.url) }
@@ -820,6 +837,7 @@ class TvHomeViewModel @Inject constructor(
 
                     if (selected != null && (selected.url != previous?.url || selectedCount != previousCount)) {
                         loadChannels(selected.url)
+                        kotlinx.coroutines.delay(5_000)
                     }
                 }
         }
@@ -857,9 +875,19 @@ class TvHomeViewModel @Inject constructor(
                 )
             _state.update { state ->
                 if (state.selectedPlaylist?.url == url) {
+                    val byCategory = LinkedHashMap<String, MutableList<Channel>>()
+                    channels.forEach { channel ->
+                        byCategory.getOrPut(channel.category) { mutableListOf() }.add(channel)
+                    }
+                    val categories = byCategory.map { (name, list) -> TvCategory(name, list.size) }
                     state.copy(
                         channels = channels,
-                        loadingChannels = false
+                        loadingChannels = false,
+                        categories = categories,
+                        channelsByCategory = byCategory,
+                        selectedCategory = state.selectedCategory
+                            ?.takeIf { it in byCategory }
+                            ?: categories.firstOrNull()?.name,
                     )
                 } else {
                     state
@@ -899,4 +927,9 @@ data class TvImportStatus(
     val succeeded: Boolean = false,
     val error: String? = null,
     val workId: String = "",
+)
+
+data class TvCategory(
+    val name: String,
+    val count: Int,
 )

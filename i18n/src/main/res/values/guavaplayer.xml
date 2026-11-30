@@ -10,4 +10,7 @@
     <string name="guava_send_to_tv_unsupported">Only M3U links and Xtream accounts can be sent to the TV.</string>
     <string name="guava_import_done">%1$s imported: %2$d items</string>
     <string name="guava_import_failed">Import of %1$s failed: %2$s</string>
+    <string name="guava_tab_live">Live TV</string>
+    <string name="guava_tab_movies">Movies</string>
+    <string name="guava_tab_series">Series</string>
 </resources>

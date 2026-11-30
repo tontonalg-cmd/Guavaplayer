@@ -167,10 +167,9 @@ fun TvBrowsePane(
                     onPlayRecent = onPlayRecent
                 )
 
-                TvDestination.Library -> LibraryScreen(
+                TvDestination.Library -> GuavaLibraryScreen(
                     state = state,
                     onPlaylist = onPlaylist,
-                    onRefresh = onRefresh,
                     onPlay = onPlay
                 )
 
