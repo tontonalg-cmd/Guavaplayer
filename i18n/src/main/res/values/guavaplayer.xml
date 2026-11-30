@@ -23,4 +23,8 @@
     <string name="guava_format_fit">Fit</string>
     <string name="guava_format_fill">Stretch</string>
     <string name="guava_format_zoom">Zoom</string>
+    <string name="guava_language_first">First: %1$s</string>
+    <string name="guava_language_none">provider order</string>
+    <string name="guava_search_results">Results (%1$d)</string>
+    <string name="guava_search_hint">Search a channel</string>
 </resources>

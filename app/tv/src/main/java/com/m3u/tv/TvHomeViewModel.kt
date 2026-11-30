@@ -82,9 +82,20 @@ data class TvUiState(
     val categories: List<TvCategory> = emptyList(),
     val channelsByCategory: Map<String, List<Channel>> = emptyMap(),
     val selectedCategory: String? = null,
+    val searchQuery: String = "",
+    val searchResults: List<Channel> = emptyList(),
+    /** Guavaplayer: language prefix shown first ("FR"), or null for the provider order. */
+    val preferredLanguage: String? = null,
+    val languageChoices: List<String> = emptyList(),
 ) {
     val categoryChannels: List<Channel>
-        get() = selectedCategory?.let { channelsByCategory[it] } ?: emptyList()
+        get() = if (selectedCategory == SEARCH_CATEGORY) searchResults
+        else selectedCategory?.let { channelsByCategory[it] } ?: emptyList()
+
+    companion object {
+        /** Guavaplayer: pseudo category holding the search results. */
+        const val SEARCH_CATEGORY = "\u0000search"
+    }
     val channelCount: Int get() = counts.values.sum()
     val heroChannel: Channel? get() = recent ?: channels.firstOrNull()
 }
@@ -105,6 +116,8 @@ class TvHomeViewModel @Inject constructor(
     private val subscriptionProviderRepository: SubscriptionProviderRepository,
     private val settings: Settings,
     workManager: androidx.work.WorkManager,
+    private val programmeRepository: com.m3u.data.repository.programme.ProgrammeRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     tvRepository: TvRepository,
     dPadReactionService: DPadReactionService
 ) : ViewModel() {
@@ -204,13 +217,6 @@ class TvHomeViewModel @Inject constructor(
                             locale = locale,
                         )
                     ),
-                    channels = state.channels.sortedWith(
-                        localeAwareComparator(
-                            primarySelector = Channel::category,
-                            secondarySelector = Channel::title,
-                            locale = locale,
-                        )
-                    ),
                 )
             }
         }
@@ -235,6 +241,14 @@ class TvHomeViewModel @Inject constructor(
     )
 
     init {
+        _state.update {
+            it.copy(
+                preferredLanguage = runCatching {
+                    appContext.getSharedPreferences("guavaplayer", android.content.Context.MODE_PRIVATE)
+                        .getString("preferred_language", null)
+                }.getOrNull()
+            )
+        }
         observePlaylists()
         observeFavorites()
         observeRecent()
@@ -279,6 +293,54 @@ class TvHomeViewModel @Inject constructor(
         if (index < 0 || list.isEmpty()) return
         val next = list[(index + delta).mod(list.size)]
         play(next)
+    }
+
+    private val guavaPrefs by lazy {
+        appContext.getSharedPreferences("guavaplayer", android.content.Context.MODE_PRIVATE)
+    }
+
+    /** Cycles the language shown first: none → most common prefixes (FR, EN, …) → none. */
+    fun cyclePreferredLanguage() {
+        val state = _state.value
+        val options = listOf<String?>(null) + state.languageChoices
+        val next = options[(options.indexOf(state.preferredLanguage) + 1).mod(options.size)]
+        guavaPrefs.edit().putString("preferred_language", next).apply()
+        _state.update { it.copy(preferredLanguage = next) }
+        state.selectedPlaylist?.let { loadChannels(it.url) }
+    }
+
+    private var searchJob: kotlinx.coroutines.Job? = null
+
+    /** Guavaplayer: search the channels of the selected tab (accents and case ignored). */
+    fun search(query: String) {
+        _state.update { it.copy(searchQuery = query, selectedCategory = TvUiState.SEARCH_CATEGORY) }
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch(Dispatchers.Default) {
+            kotlinx.coroutines.delay(250)
+            val needle = query.normalizedForSearch()
+            val results = if (needle.length < 2) emptyList() else _state.value.channels
+                .asSequence()
+                .filter { it.title.normalizedForSearch().contains(needle) }
+                .take(500)
+                .toList()
+            _state.update { it.copy(searchResults = results) }
+        }
+    }
+
+    private val _nowPlaying = MutableStateFlow<com.m3u.data.database.model.Programme?>(null)
+
+    /** Guavaplayer: programme currently on air for the channel shown in the info panel. */
+    val nowPlaying: StateFlow<com.m3u.data.database.model.Programme?> = _nowPlaying.asStateFlow()
+    private var nowPlayingJob: kotlinx.coroutines.Job? = null
+
+    fun loadNowPlaying(channel: Channel?) {
+        nowPlayingJob?.cancel()
+        _nowPlaying.value = null
+        channel ?: return
+        nowPlayingJob = viewModelScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(300)
+            _nowPlaying.value = runCatching { programmeRepository.getProgrammeCurrently(channel.id) }.getOrNull()
+        }
     }
 
     fun selectCategory(name: String) {
@@ -908,30 +970,37 @@ class TvHomeViewModel @Inject constructor(
         loadChannelsJob?.cancel()
         loadChannelsJob = viewModelScope.launch(Dispatchers.IO) {
             _state.update { it.copy(loadingChannels = true) }
+            // Guavaplayer: keep the provider's order (like TiviMate / Smarters), not A-Z.
             val channels = channelRepository
                 .getByPlaylistUrl(url)
                 .filterNot { it.hidden }
-                .sortedWith(
-                    localeAwareComparator(
-                        primarySelector = Channel::category,
-                        secondarySelector = Channel::title,
-                        locale = sortLocale,
-                    )
-                )
+                .sortedBy { it.id }
             _state.update { state ->
                 if (state.selectedPlaylist?.url == url) {
                     val byCategory = LinkedHashMap<String, MutableList<Channel>>()
                     channels.forEach { channel ->
                         byCategory.getOrPut(channel.category) { mutableListOf() }.add(channel)
                     }
-                    val categories = byCategory.map { (name, list) -> TvCategory(name, list.size) }
+                    val language = state.preferredLanguage
+                    val categories = byCategory
+                        .map { (name, list) -> TvCategory(name, list.size) }
+                        .sortedBy { if (language != null && categoryLanguage(it.name) == language) 0 else 1 }
+                    val choices = byCategory.keys
+                        .mapNotNull(::categoryLanguage)
+                        .groupingBy { it }
+                        .eachCount()
+                        .entries
+                        .sortedByDescending { it.value }
+                        .take(12)
+                        .map { it.key }
                     state.copy(
                         channels = channels,
                         loadingChannels = false,
                         categories = categories,
+                        languageChoices = (listOfNotNull(language) + choices).distinct(),
                         channelsByCategory = byCategory,
                         selectedCategory = state.selectedCategory
-                            ?.takeIf { it in byCategory }
+                            ?.takeIf { it in byCategory || it == TvUiState.SEARCH_CATEGORY }
                             ?: categories.firstOrNull()?.name,
                     )
                 } else {
@@ -978,3 +1047,15 @@ data class TvCategory(
     val name: String,
     val count: Int,
 )
+
+private fun String.normalizedForSearch(): String =
+    java.text.Normalizer.normalize(this, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .lowercase()
+        .trim()
+
+private val CATEGORY_LANGUAGE = Regex("""^\W*([A-Za-z]{2,3})\W*?\s*[|:\-\]]""")
+
+/** "FR | Sport", "FR: Cinéma", "[FR] Info", "FR - Jeunesse" → "FR". */
+internal fun categoryLanguage(name: String): String? =
+    CATEGORY_LANGUAGE.find(name)?.groupValues?.get(1)?.uppercase()

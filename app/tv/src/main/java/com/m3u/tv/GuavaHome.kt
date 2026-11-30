@@ -67,7 +67,7 @@ internal fun GuavaHomeScreen(
         verticalArrangement = Arrangement.spacedBy(24.dp),
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 32.dp, top = 40.dp, end = 40.dp, bottom = 32.dp)
+            .padding(start = 32.dp, top = 32.dp, end = 40.dp, bottom = 32.dp)
     ) {
         Text(
             text = "Guavaplayer",
@@ -76,29 +76,76 @@ internal fun GuavaHomeScreen(
             fontSize = 34.sp,
             fontWeight = FontWeight.Bold,
         )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .focusGroup()
-        ) {
-            val tiles = buildList {
-                live?.let { add(Triple(it, Icons.Rounded.LiveTv, stringResource(string.guava_tab_live))) }
-                movies?.let { add(Triple(it, Icons.Rounded.Movie, stringResource(string.guava_tab_movies))) }
-                series?.let { add(Triple(it, Icons.Rounded.VideoLibrary, stringResource(string.guava_tab_series))) }
-                others.take(3).forEach { add(Triple(it, Icons.Rounded.LiveTv, it.title)) }
+        if (live != null || movies != null || series != null) {
+            // Mockup 1: big live tile on the left, movies and series stacked on the right
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .focusGroup()
+            ) {
+                live?.let {
+                    HomeTile(
+                        label = stringResource(string.guava_tab_live),
+                        detail = (state.counts[it] ?: 0).toString(),
+                        icon = Icons.Rounded.LiveTv,
+                        colors = TILE_GRADIENTS[0],
+                        onClick = { onPlaylist(it) },
+                        focusRequester = firstFocus,
+                        large = true,
+                        modifier = Modifier.weight(1.4f)
+                    )
+                }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                ) {
+                    movies?.let {
+                        HomeTile(
+                            label = stringResource(string.guava_tab_movies),
+                            detail = (state.counts[it] ?: 0).toString(),
+                            icon = Icons.Rounded.Movie,
+                            colors = TILE_GRADIENTS[1],
+                            onClick = { onPlaylist(it) },
+                            focusRequester = firstFocus.takeIf { live == null },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    series?.let {
+                        HomeTile(
+                            label = stringResource(string.guava_tab_series),
+                            detail = (state.counts[it] ?: 0).toString(),
+                            icon = Icons.Rounded.VideoLibrary,
+                            colors = TILE_GRADIENTS[2],
+                            onClick = { onPlaylist(it) },
+                            focusRequester = null,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
-            tiles.forEachIndexed { index, (playlist, icon, label) ->
-                HomeTile(
-                    label = label,
-                    detail = (state.counts[playlist] ?: 0).toString(),
-                    icon = icon,
-                    colors = TILE_GRADIENTS[index % TILE_GRADIENTS.size],
-                    onClick = { onPlaylist(playlist) },
-                    focusRequester = firstFocus.takeIf { index == 0 },
-                    modifier = Modifier.weight(1f)
-                )
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .focusGroup()
+            ) {
+                others.take(4).forEachIndexed { index, playlist ->
+                    HomeTile(
+                        label = playlist.title,
+                        detail = (state.counts[playlist] ?: 0).toString(),
+                        icon = Icons.Rounded.LiveTv,
+                        colors = TILE_GRADIENTS[index % TILE_GRADIENTS.size],
+                        onClick = { onPlaylist(playlist) },
+                        focusRequester = firstFocus.takeIf { index == 0 },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
         state.recent?.let { recent ->
@@ -116,6 +163,7 @@ private fun HomeTile(
     onClick: () -> Unit,
     focusRequester: FocusRequester?,
     modifier: Modifier = Modifier,
+    large: Boolean = false,
 ) {
     FocusFrame(
         onClick = onClick,
@@ -135,7 +183,7 @@ private fun HomeTile(
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier
-                    .size(72.dp)
+                    .size(if (large) 96.dp else 56.dp)
                     .align(Alignment.TopStart)
             )
             Column(modifier = Modifier.align(Alignment.BottomStart)) {
@@ -143,7 +191,7 @@ private fun HomeTile(
                     text = label,
                     color = Color.White,
                     fontFamily = TvFonts.Body,
-                    fontSize = 28.sp,
+                    fontSize = if (large) 36.sp else 26.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

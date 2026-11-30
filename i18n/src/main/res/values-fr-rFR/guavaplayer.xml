@@ -23,4 +23,8 @@
     <string name="guava_format_fit">Ajusté</string>
     <string name="guava_format_fill">Étiré</string>
     <string name="guava_format_zoom">Zoom</string>
+    <string name="guava_language_first">En premier : %1$s</string>
+    <string name="guava_language_none">ordre du fournisseur</string>
+    <string name="guava_search_results">Résultats (%1$d)</string>
+    <string name="guava_search_hint">Rechercher une chaîne</string>
 </resources>

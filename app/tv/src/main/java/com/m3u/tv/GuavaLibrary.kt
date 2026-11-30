@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -94,10 +95,17 @@ internal fun GuavaLibraryScreen(
             .fillMaxSize()
             .padding(start = 24.dp, top = 24.dp, end = 32.dp, bottom = 16.dp)
     ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
         // Tabs: one per playlist (Xtream accounts give live / movies / series)
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.focusGroup()
+            modifier = Modifier
+                .weight(1f)
+                .focusGroup()
         ) {
             items(state.playlists, key = { it.url }) { playlist ->
                 FocusFrame(
@@ -118,6 +126,36 @@ internal fun GuavaLibraryScreen(
                 }
             }
         }
+        GuavaSearchField(
+            query = state.searchQuery,
+            onQueryChange = { query ->
+                if (query.isBlank()) {
+                    viewModel.search("")
+                    state.categories.firstOrNull()?.let { viewModel.selectCategory(it.name) }
+                } else {
+                    viewModel.search(query)
+                }
+            },
+            modifier = Modifier.width(260.dp)
+        )
+        FocusFrame(
+            onClick = viewModel::cyclePreferredLanguage,
+            focusedScale = 1.04f,
+            shape = RoundedCornerShape(20.dp),
+        ) { focused ->
+            Text(
+                text = stringResource(
+                    string.guava_language_first,
+                    state.preferredLanguage ?: stringResource(string.guava_language_none)
+                ),
+                color = if (focused) TvColors.OnFocus else TvColors.TextPrimary,
+                fontFamily = TvFonts.Body,
+                fontSize = 15.sp,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+            )
+        }
+        }
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -136,6 +174,28 @@ internal fun GuavaLibraryScreen(
                     .padding(8.dp)
                     .focusGroup()
             ) {
+                if (state.searchQuery.isNotBlank()) {
+                    item(key = TvUiState.SEARCH_CATEGORY) {
+                        FocusFrame(
+                            onClick = { viewModel.selectCategory(TvUiState.SEARCH_CATEGORY) },
+                            onFocus = { viewModel.selectCategory(TvUiState.SEARCH_CATEGORY) },
+                            selected = state.selectedCategory == TvUiState.SEARCH_CATEGORY,
+                            focusedScale = 1.02f,
+                            focusedBorderWidth = 2.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { focused ->
+                            Text(
+                                text = stringResource(string.guava_search_results, state.searchResults.size),
+                                color = if (focused) TvColors.OnFocus else Color(0xFFF7A1B9),
+                                fontFamily = TvFonts.Body,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+                }
                 itemsIndexed(state.categories, key = { _, c -> c.name }) { index, category ->
                     val isSelected = category.name == state.selectedCategory
                     FocusFrame(
@@ -275,6 +335,8 @@ internal fun GuavaLibraryScreen(
                     val info = focusedChannel?.takeIf { it.playlistUrl == selected?.url }
                         ?: currentChannel
                         ?: state.categoryChannels.firstOrNull()
+                    val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
+                    LaunchedEffect(info?.id) { viewModel.loadNowPlaying(info) }
                     if (info != null) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -305,6 +367,45 @@ internal fun GuavaLibraryScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            nowPlaying?.let { programme ->
+                                val now = System.currentTimeMillis()
+                                val progress = ((now - programme.start).toFloat() /
+                                    (programme.end - programme.start).coerceAtLeast(1)).coerceIn(0f, 1f)
+                                Text(
+                                    text = formatClock(programme.start) + " – " + formatClock(programme.end) +
+                                        "  ·  " + programme.title,
+                                    color = Color(0xFFF7A1B9),
+                                    fontFamily = TvFonts.Body,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(Color.White.copy(alpha = 0.15f))
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxHeight()
+                                            .fillMaxWidth(progress)
+                                            .background(Color(0xFFF7A1B9))
+                                    )
+                                }
+                                if (programme.description.isNotBlank()) {
+                                    Text(
+                                        text = programme.description,
+                                        color = TvColors.TextSecondary,
+                                        fontFamily = TvFonts.Body,
+                                        fontSize = 13.sp,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                             Text(
                                 text = stringResource(string.guava_preview_ok_hint),
                                 color = TvColors.TextMuted,
@@ -367,4 +468,46 @@ private fun playlistLabel(playlist: Playlist): String = when (playlist.type) {
     DataSource.Xtream.TYPE_VOD -> stringResource(string.guava_tab_movies)
     DataSource.Xtream.TYPE_SERIES -> stringResource(string.guava_tab_series)
     else -> playlist.title
+}
+
+private fun formatClock(epochMillis: Long): String =
+    java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(epochMillis))
+
+@Composable
+private fun GuavaSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        contentAlignment = Alignment.CenterStart,
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (focused) TvColors.Focus else TvColors.Surface.copy(alpha = 0.86f))
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        if (query.isEmpty()) {
+            Text(
+                text = stringResource(string.guava_search_hint),
+                color = if (focused) TvColors.OnFocus.copy(alpha = 0.7f) else TvColors.TextMuted,
+                fontFamily = TvFonts.Body,
+                fontSize = 15.sp,
+            )
+        }
+        androidx.compose.foundation.text.BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(
+                color = if (focused) TvColors.OnFocus else TvColors.TextPrimary,
+                fontSize = 15.sp,
+                fontFamily = TvFonts.Body,
+            ),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFFF7A1B9)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused }
+        )
+    }
 }
